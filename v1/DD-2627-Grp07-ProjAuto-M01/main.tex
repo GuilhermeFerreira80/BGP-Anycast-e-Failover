@@ -1,0 +1,108 @@
+\documentclass{Setup/template_isec_class}
+
+%--------------------------------------
+\usepackage{float}
+\usepackage{Setup/template_isec_package}
+\usepackage{extras}
+%--------------------------------------
+
+\begin{document}
+
+% --- Definições de Título e Autores ---
+\newcommand{\titulotrabalho}{\footnotesize BGP: Redundância e Disponibilidade de Rotas em Redes Empresariais}
+\newcommand{\autorestrabalho}{\footnotesize Guilherme Marques Ferreira, Rodrigo Miguel Coimbras Andrade e Gonçalo Neves Fresco}
+
+\pagestyle{empty}
+\includepdf{Inicio/CapaProjetoM01-1}
+
+\newpage
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[CO]{\nouppercase{\truncate{\headwidth}{\titulotrabalho}}}
+\fancyhead[CE]{\nouppercase{\autorestrabalho}}
+\fancyfoot[CO,CE]{\thepage}
+
+% --- PARTE PRÉ-TEXTUAL (Numeração Romana: i, ii, iii...) ---
+\pagenumbering{roman}
+
+% Resumo PT
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Resumo}
+\input{Inicio/resumo}
+
+% Epígrafe, Dedicatória e Agradecimentos
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Ep\'{i}grafe}
+\input{Inicio/epigrafe}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Dedicat\'{o}ria}
+\input{Inicio/dedicatoria}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Agradecimentos}
+\input{Inicio/agradecimentos}
+
+% --- ÍNDICES ---
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice}
+\tableofcontents
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice de tabelas}
+\listoftables
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice de figuras}
+\listoffigures
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Lista de abreviaturas}
+\input{Inicio/lista_abreviaturas}
+
+% --- CORPO DO TRABALHO (Numeração Árabe: 1, 2, 3...) ---
+% A partir daqui, cada \input deve começar com \chapter{...} no ficheiro .tex
+\newpage
+\pagenumbering{arabic}
+
+% CAPÍTULO 1: Introdução (a preencher ao longo do projeto)
+\input{Inicio/abstract}
+
+% CAPÍTULO 2: Proposta
+\input{Capitulos/capitulo2}
+
+% CAPÍTULO FINAL: Conclusão (a preencher no final)
+\input{Capitulos/conclusao}
+
+% --- REFERÊNCIAS ---
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Refer\^{e}ncias bibliogr\'{a}ficas}
+\nocite{*}
+\bibliographystyle{IEEEtran}
+\bibliography{bibliografia}
+
+% --- ANEXOS ---
+\newpage
+\chapter*{Anexos}
+\addcontentsline{toc}{chapter}{Anexos}
+
+\newcommand{\tituloanexoA}{Topologia GNS3 / EVE-NG Utilizada}
+\newpage
+\phantomsection
+\addcontentsline{toc}{section}{Anexo A - \tituloanexoA}
+\input{Anexos/anexoA}
+
+\newpage
+\thispagestyle{empty}
+\input{Setup/ultima_pagina}
+
+\end{document}

@@ -1,0 +1,85 @@
+
+% Capítulo 2 - Proposta
+%--------------------------------------
+\chapter{Proposta}
+
+\vspace*{10pt}
+\hspace*{12pt}O presente capítulo constitui a proposta formal do projeto autónomo a desenvolver no âmbito da unidade curricular de \textbf{Disponibilidade e Desempenho} (DD), do curso de Licenciatura em Engenharia Informática e de Sistemas do \textbf{ISEC}. O tema proposto é o estudo do protocolo \textbf{BGP} (\textit{Border Gateway Protocol}), com enfoque nos mecanismos de \textbf{redundância e disponibilidade de rotas} em cenários de interligação entre sistemas autónomos.
+
+\vspace*{12pt}
+\section{Tema e Motivação}
+\vspace*{10pt}
+
+\hspace*{12pt}O \textbf{BGP} é o protocolo de encaminhamento exterior (\textit{Exterior Gateway Protocol} --- EGP) que sustenta a \textit{Internet} global. Responsável pela troca de informação de alcançabilidade entre milhares de \textbf{Sistemas Autónomos} (AS), o BGP é, por natureza, um protocolo concebido para garantir conectividade mesmo perante falhas de ligações ou de nós intermédios. Neste sentido, o seu estudo enquadra-se diretamente nos objetivos da unidade curricular, que pretende que os alunos compreendam os mecanismos técnicos que sustentam a disponibilidade e a resiliência das infraestruturas de rede.
+
+\vspace*{8pt}
+\hspace*{12pt}A motivação para a escolha deste tema prende-se com a sua \textbf{relevância prática e atual}: o BGP é utilizado por todos os operadores de Internet (\textit{ISPs}), grandes empresas e fornecedores de serviços \textit{cloud} (AWS, Azure, Google Cloud). A sua má configuração está na origem de alguns dos incidentes de disponibilidade mais mediáticos da história recente da Internet~\cite{bgp:rfc4271}. Compreender o BGP é, portanto, essencial para qualquer engenheiro de redes.
+
+\vspace*{8pt}
+\hspace*{12pt}Adicionalmente, o BGP beneficia de ampla \textbf{documentação normalizada} (IETF RFCs), de ferramentas \textit{open source} maduras (como o \textbf{FRRouting} --- FRR) e de uma comunidade de suporte ativa, cumprindo os critérios definidos pelo docente para a seleção de temas.
+
+\vspace*{12pt}
+\section{Objetivos}
+\vspace*{10pt}
+
+\noindent O projeto tem os seguintes objetivos principais:
+
+\begin{itemize}
+    \item Compreender o funcionamento interno do protocolo BGP-4, incluindo o processo de estabelecimento de sessões (FSM --- \textit{Finite State Machine}), os tipos de mensagens (OPEN, UPDATE, NOTIFICATION, KEEPALIVE) e os atributos de rota.
+
+    \item Estudar os mecanismos de \textbf{redundância} do BGP: múltiplos caminhos (\textit{multipath}), \textit{failover} automático, redistribuição de rotas e filtragem por \textit{prefix-lists} e \textit{route-maps}.
+
+    \item Diferenciar sessões \textbf{eBGP} (\textit{external BGP}) e \textbf{iBGP} (\textit{internal BGP}), compreendendo o papel do \textit{next-hop} e as regras de propagação de rotas.
+
+    \item Implementar e validar experimentalmente uma topologia laboratorial com múltiplos AS, observando o comportamento do BGP perante falhas de ligação (\textit{link failure}) e recuperação automática.
+
+    \item Analisar o tráfego BGP com \textbf{Wireshark}, correlacionando as capturas com a documentação RFC e validando experimentalmente o funcionamento dos mecanismos estudados.
+
+    \item Contactar, sempre que possível, com infraestruturas \textit{cloud} (ex.: Azure for Students, Oracle Cloud Free Tier) para simular cenários de interligação mais realistas.
+\end{itemize}
+
+\vspace*{12pt}
+\section{Enquadramento na Unidade Curricular}
+\vspace*{10pt}
+
+\hspace*{12pt}O BGP é um protocolo cujo estudo se enquadra diretamente na temática de \textbf{disponibilidade e desempenho de redes}. Os mecanismos de \textit{failover}, convergência de rotas, tempo de recuperação após falha (\textit{Mean Time to Repair} --- MTTR) e a relação entre a configuração de \textit{timers} (KEEPALIVE, HOLD TIME) e o tempo de deteção de falhas são aspetos centrais que permitem avaliar quantitativamente a \textbf{disponibilidade} de uma rede BGP. Este tema \textbf{não} foi abordado experimentalmente nas aulas práticas da UC, cumprindo o critério de originalidade exigido.
+
+\vspace*{12pt}
+\section{Recursos e Validação de Viabilidade}
+\vspace*{10pt}
+
+\hspace*{12pt}A componente experimental será realizada com recurso às seguintes ferramentas e plataformas, já validadas pelo grupo:
+
+\begin{itemize}
+    \item \textbf{GNS3} (versão 2.2.x) ou \textbf{EVE-NG Community}: simuladores de rede \textit{open source} que permitem emular topologias com múltiplos routers BGP.
+
+    \item \textbf{FRRouting (FRR)}: \textit{suite} de protocolos de encaminhamento \textit{open source} que inclui suporte completo a BGP-4, acessível através de imagens Docker ou de VMs Linux. É a implementação de referência mais utilizada em contexto académico e por operadores de rede.
+
+    \item \textbf{Wireshark}: para captura e análise detalhada do tráfego BGP, incluindo as mensagens de controlo e os \textit{UPDATE} com os atributos de rota.
+
+    \item \textbf{Máquinas virtuais Linux (Ubuntu/Debian)}: para execução do FRR e configuração das sessões BGP.
+
+    \item \textbf{Serviços Cloud (opcionais)}: Microsoft Azure for Students ou Oracle Cloud Free Tier, para exploração de cenários com conectividade externa.
+\end{itemize}
+
+\vspace*{8pt}
+\hspace*{12pt}O grupo realizou já experiências iniciais de validação, confirmando que é possível instanciar sessões BGP funcionais entre dois nós FRR em ambiente GNS3, e que o Wireshark captura corretamente as mensagens do protocolo para análise posterior.
+
+\vspace*{12pt}
+\section{Plano de Trabalho Previsto}
+\vspace*{10pt}
+
+\hspace*{12pt}A organização do trabalho prevista ao longo do semestre é a seguinte:
+
+\begin{enumerate}
+    \item \textbf{Estudo teórico}: Leitura e análise das RFCs fundamentais (RFC~4271 --- BGP-4, RFC~4760 --- Multiprotocol BGP, RFC~7911 --- ADD-PATH) e de literatura académica relevante~\cite{bgp:rfc4271,bgp:rfc4760}.
+
+    \item \textbf{Implementação laboratorial}: Construção de uma topologia com pelo menos três AS, incluindo cenários de \textit{failover} e validação do tempo de convergência.
+
+    \item \textbf{Capturas e análise}: Realização de capturas Wireshark bem delimitadas para cada evento relevante (estabelecimento de sessão, anúncio de rota, falha e recuperação).
+
+    \item \textbf{Redação do relatório}: Documentação progressiva de todos os passos, resultados e análises, integrando as capturas e referenciando as fontes utilizadas.
+
+    \item \textbf{Exploração cloud (opcional)}: Configuração de uma instância cloud e estabelecimento de sessão BGP com um nó local.
+\end{enumerate}
+

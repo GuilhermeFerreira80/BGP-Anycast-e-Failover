@@ -1,0 +1,41 @@
+
+% Introdução (Capítulo 1)
+% Este capítulo será completado ao longo da realização do projeto.
+%--------------------------------------
+
+\chapter{Introdução}
+\section{Enquadramento}
+
+\vspace*{2pt}
+\hspace*{12pt}Os serviços que hoje consideramos garantidos --- resolução de nomes, acesso a páginas web, distribuição de conteúdos --- dependem de infraestruturas que têm de continuar a responder quando um servidor, uma ligação ou mesmo um centro de dados inteiro falha, e que devem responder depressa a utilizadores espalhados pelo mundo. Estes dois requisitos, \textbf{disponibilidade} e \textbf{desempenho}, são o núcleo da unidade curricular de Disponibilidade e Desempenho (DD).
+
+\vspace*{8pt}
+\hspace*{12pt}Este projeto estuda uma das técnicas usadas na prática para os satisfazer em simultâneo: o \textbf{IP \textit{anycast}} suportado pelo protocolo de encaminhamento \textbf{BGP}. Vários servidores, em locais distintos, anunciam o mesmo prefixo IP; a rede encaminha cada cliente para um deles e, se esse deixar de anunciar o prefixo, o tráfego passa para outro sem que o cliente altere qualquer configuração~\cite{bgp:rfc4786}. O projeto pretende perceber como e porquê isto funciona, e medir experimentalmente o que acontece (e quanto tempo demora) quando algo falha.
+ 
+\vspace*{12pt}
+\section{Utilização de Inteligência Artificial}
+\vspace*{2pt}
+\hspace*{12pt}
+Declara-se que foi utilizado um assistente de IA (Claude, da Anthropic) nesta fase de proposta para:
+\begin{itemize}
+    \item Ajudar a encontrar problemas e temas atuais;
+    \item Redigir um primeiro rascunho do texto e do código Latex do relatório;
+    \item Rever o plano de experiências, tendo sido assinaladas incorreções técnicas no plano inicial, que foram corrigidas neste documento, nomeadamente:
+    \begin{itemize}
+        \item o comportamento do atributo MED;
+        \item o efeito de parar um contentor sobre a deteção de falhas;
+        \item os valores por omissão dos \textit{timers} do BGP.
+    \end{itemize}
+\end{itemize}
+
+\vspace*{12pt}
+\section{Estrutura do Relatório}
+\vspace*{2pt}
+
+\hspace*{12pt}O Capítulo~\ref{cap:proposta} apresenta a proposta: motivação, objetivos, tecnologias, topologia, guião laboratorial preliminar, métricas, recursos e a validação de viabilidade já efetuada.
+
+\hspace*{12pt}O Capítulo~\ref{cap:conclusao} será escrito no final do projeto e sintetizará os resultados e a reflexão crítica.
+
+\hspace*{12pt}Os capítulos com a contextualização histórica e tecnológica, a descrição aprofundada do BGP e do \textit{anycast} e o guião laboratorial completo serão acrescentados depois da autorização da proposta.
+
+\vspace*{12pt}

@@ -1,0 +1,291 @@
+
+% Capítulo 2 - Proposta
+%--------------------------------------
+\chapter{Proposta}\label{cap:proposta}
+
+% Ficheiro de captura: DD-2627-Proj-GrpXY-Cap02-NN.pcapng
+\newcommand{\capfile}[1]{\texttt{DD-2627-\allowbreak Proj-\allowbreak Grp\grupoXY-\allowbreak Cap02-\allowbreak #1.pcapng}}
+
+\vspace*{10pt}
+\hspace*{12pt}O presente capítulo constitui a proposta formal do projeto autónomo a desenvolver no âmbito da unidade curricular de \textbf{Disponibilidade e Desempenho} (DD), do curso de Licenciatura em Engenharia Informática do \textbf{ISEC}. O tema proposto é \textbf{BGP \textit{Anycast} e \textit{Failover} de Camada de Rede para Alta Disponibilidade}: o estudo, teórico e experimental, de como o protocolo \textbf{BGP} (\textit{Border Gateway Protocol}) e o \textbf{IP \textit{anycast}} permitem que um serviço replicado em vários locais continue disponível quando uma réplica falha, e o que isso implica em tempo de deteção, perda de pacotes e latência.
+
+\vspace*{12pt}
+\section{Tema e Motivação}
+\vspace*{10pt}
+
+\hspace*{12pt}Em \textit{unicast}, um endereço IP identifica um único destino. Em \textit{anycast}, o mesmo endereço (ou prefixo) é anunciado por vários nós em locais diferentes, e o encaminhamento entrega cada pacote ao nó que o protocolo de encaminhamento considera mais adequado~\cite{bgp:rfc4786}. Se um nó deixar de anunciar o prefixo, os routers convergem para os restantes, sem qualquer alteração do lado do cliente. É um mecanismo que combina \textbf{disponibilidade} (redundância com \textit{failover} automático) e \textbf{desempenho} (o tráfego tende a seguir para uma réplica mais próxima em termos de topologia).
+
+\vspace*{8pt}
+\hspace*{12pt}Esta técnica é usada em produção por serviços críticos: o sistema de nomes de domínio (DNS) na raiz é servido por \textit{anycast}, com cada identidade de servidor raiz replicada por múltiplas instâncias geográficas~\cite{root:servers,bgp:rfc4786}, e o mesmo princípio suporta redes de distribuição de conteúdos (CDN). Como o mecanismo de anúncio é o BGP, que interliga os sistemas autónomos da Internet, uma má configuração pode ter efeitos muito visíveis, como ilustra o incidente de 2019 descrito pela Cloudflare~\cite{bgp:cloudflare_incident}.
+
+\vspace*{8pt}
+\hspace*{12pt}O tema cumpre os critérios definidos no enunciado: é atual e está bem documentado (RFCs do IETF~\cite{bgp:rfc4271,bgp:rfc4786,bgp:rfc5880}, literatura técnica~\cite{bgp:dutt,bgp:def_guide}), é suportado por \textit{software} \textit{open source} maduro (FRRouting~\cite{frr:docs}, BIRD~\cite{bird:docs}, Docker, Wireshark), tem uma ampla comunidade e permite uma forte componente experimental num computador pessoal.
+
+\vspace*{12pt}
+\section{Objetivos}
+\vspace*{10pt}
+
+\noindent \textbf{Objetivos teóricos.}
+
+\begin{itemize}
+    \item Compreender o funcionamento do BGP-4~\cite{bgp:rfc4271}: máquina de estados da sessão, mensagens (OPEN, UPDATE, NOTIFICATION, KEEPALIVE), atributos de caminho e processo de decisão (incluindo os critérios de desempate).
+    \item Compreender o \textit{anycast} (definição, operação, riscos e limitações)~\cite{bgp:rfc4786,bgp:rfc7094} e a sua diferença face ao \textit{unicast}, \textit{multicast} e \textit{broadcast}, e a outras formas de balanceamento (DNS \textit{round-robin}, balanceadores L4/L7).
+    \item Compreender o que determina o tempo de deteção de uma falha e de convergência: \textit{timers} do BGP, fecho de sessões TCP, \textit{Bidirectional Forwarding Detection} (BFD)~\cite{bgp:rfc5880,bgp:rfc5881}.
+\end{itemize}
+
+\noindent \textbf{Objetivos experimentais.}
+
+\begin{itemize}
+    \item Construir um laboratório reprodutível em \textbf{GNS3} com dois ``centros de dados'' a anunciar o mesmo prefixo a um router de trânsito, usando \textit{appliances} FRRouting (ou Cisco IOSv).
+    \item Observar e explicar com o Wireshark (integrado no GNS3) as mensagens BGP e BFD associadas a cada evento (arranque de sessão, anúncio, falha, recuperação).
+    \item Medir o tempo de \textit{failover} e a perda de pacotes em diferentes configurações (\textit{timers} por omissão, \textit{timers} reduzidos, BFD) e para diferentes tipos de falha.
+    \item Verificar experimentalmente o que o BGP realmente otimiza (atributos e política) e o que não otimiza (latência), e como se pode influenciar a escolha do caminho.
+    \item Contactar com serviços IaaS de um \textit{cloud provider} (Azure for Students~\cite{azure:students}) e comparar com o laboratório local.
+\end{itemize}
+
+\vspace*{12pt}
+\section{Enquadramento na Unidade Curricular}
+\vspace*{10pt}
+
+\hspace*{12pt}O tema enquadra-se diretamente em disponibilidade e desempenho: a redundância de réplicas, o tempo de recuperação após falha, a fração de pedidos perdidos durante a convergência e a latência observada pelo cliente são grandezas mensuráveis que este projeto vai recolher e analisar.
+
+\vspace*{12pt}
+\section{Questões de Investigação}
+\vspace*{10pt}
+
+\hspace*{12pt}O projeto será conduzido por perguntas, cuja resposta será procurada em fontes credíveis e confirmada experimentalmente:
+
+\begin{enumerate}
+    \item Como é que o BGP anuncia e retira prefixos após uma falha? Que mensagens aparecem (ou não) na rede quando um nó falha abruptamente e quando o retira de forma controlada?
+    \item Que papel têm o \textit{Hold Timer} e o BFD no tempo de deteção? Porque é que o BGP usa TCP e não UDP, e o que isso implica na deteção?
+    \item Como decide o BGP entre dois caminhos para o mesmo prefixo? O que acontece quando os atributos são iguais (desempate) e quando se ativa \textit{multipath}?
+    \item O BGP escolhe o caminho de menor latência? Como é que as CDN conseguem, na prática, direcionar clientes para réplicas próximas?
+    \item Quantos pacotes se perdem durante a convergência em cada configuração?
+    \item Como difere o \textit{anycast} do balanceamento tradicional, e que problemas levanta para ligações TCP quando o caminho muda a meio de uma sessão~\cite{bgp:rfc7094}?
+    \item Que efeito tem o \textit{AS path prepending} e a preferência local na manipulação do tráfego \textit{anycast}?
+    \item O que acontece se o router continuar a anunciar o prefixo depois de o serviço aplicacional (nginx) ter falhado, e como se resolve com uma verificação de saúde?
+\end{enumerate}
+
+\vspace*{12pt}
+\section{Tecnologias Escolhidas e Justificação}
+\vspace*{10pt}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.6cm}p{5.6cm}p{5.6cm}}
+\toprule
+ & \textbf{Vantagens} & \textbf{Limitações / Notas} \\
+\midrule
+\textbf{FRRouting} & \textit{Suite} \textit{open source} com BGP, BFD e outros protocolos; CLI (\texttt{vtysh}); documentação extensa~\cite{frr:docs,frr:bgp_guide}; nasceu como derivação do Quagga. Disponível como \textit{appliance} GNS3. & Comportamentos por omissão a conhecer (ex.: exigência de política em eBGP~\cite{bgp:rfc8212}). \\
+\addlinespace
+\textbf{Cisco IOSv} & Comportamento muito próximo de equipamento real; amplamente documentado. & Imagem proprietária; requer licença ou acesso via GNS3 Academy/VIRL. \\
+\addlinespace
+\textbf{BIRD 2.x} & Leve, muito usado em \textit{route servers} de IXP; configuração declarativa~\cite{bird:docs}. & Menos integrado no ecossistema GNS3; CLI menos familiar. \\
+\bottomrule
+\end{tabular}
+\caption{Comparação preliminar de \textit{software} de encaminhamento no contexto GNS3. \textbf{Escolha: FRRouting} (\textit{appliance} GNS3), com IOSv como alternativa se disponível.}
+\label{tab:routing-sw}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.6cm}p{5.6cm}p{5.6cm}}
+\toprule
+ & \textbf{Vantagens} & \textbf{Limitações / Notas} \\
+\midrule
+\textbf{GNS3} & Emulação realista de topologias de rede; integração direta com o Wireshark em qualquer ligação; topologia guardada em ficheiro \texttt{.gns3}; suporta \textit{appliances} FRRouting, IOSv e máquinas VPCS; comunidade e documentação extensas~\cite{gns3:docs}. & Mais pesado que contentores; requer imagem de \textit{appliance}; a partilha do projeto requer exportação da topologia e das imagens. \\
+\addlinespace
+\textbf{Docker (contentores)} & Arranque rápido; poucos recursos; fácil de versionar. & Captura limitada em Docker Desktop (bridges dentro de VM); não emula dispositivos de rede de forma realista. \\
+\addlinespace
+\textbf{Máquinas virtuais isoladas} & Isolamento total. & Muito pesadas; difíceis de repor e de reproduzir. \\
+\bottomrule
+\end{tabular}
+\caption{Ambientes de emulação/laboratório para o projeto. \textbf{Escolha: GNS3}, com VMs em cloud na Experiência~6.}
+\label{tab:docker-vm}
+\end{table}
+
+\hspace*{12pt}Complementam a \textit{stack}: \textbf{Wireshark} (integrado no GNS3, com captura em qualquer ligação virtual por duplo clique) para análise de tráfego~\cite{wireshark:bgp}; \texttt{tc netem} para emular atraso e perda nas interfaces dos nós GNS3~\cite{tc:netem}; \texttt{ping}, \texttt{mtr} e \texttt{iperf3} para medições; \texttt{nginx} como serviço de teste em cada ``centro de dados'' (correndo dentro das VMs/\textit{appliances} GNS3); \textit{scripts} \textit{bash} para automatizar injeção de falhas e medições; e \LaTeX{} (Overleaf) para o relatório.
+
+\vspace*{12pt}
+\section{Topologia Proposta}
+\vspace*{10pt}
+
+\hspace*{12pt}A topologia (Figura~\ref{fig:topologia}) é construída e gerida no \textbf{GNS3}: um cliente (VPCS ou VM Linux), um router de trânsito e dois ``centros de dados'' que anunciam o mesmo prefixo \texttt{192.168.100.0/24}, no qual reside o endereço de serviço \texttt{192.168.100.1}. Cada AS usa números da gama reservada para uso privado~\cite{bgp:rfc6996}. As ligações são fios virtuais (\textit{Ethernet}) do GNS3, sobre os quais o Wireshark pode ser lançado a qualquer momento.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=1.6cm and 2.2cm,
+  box/.style={draw, rounded corners, align=center, minimum width=3.6cm, minimum height=1.1cm, font=\small},
+  cli/.style={box, fill=black!8},
+  trn/.style={box, fill=red!10},
+  dc/.style={box, fill=blue!10},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt}
+]
+  \node[cli] (c) {\textbf{Cliente (VPCS/Linux)}\\ eth0: 10.0.0.100/24};
+  \node[trn, below=of c] (t) {\textbf{Router de trânsito (FRR)}\\ AS 65000 \\ eth0 10.0.0.1 \quad eth1 10.1.0.1 \quad eth2 10.2.0.1};
+  \node[dc, below left=1.7cm and -0.2cm of t] (a) {\textbf{DC-A (FRR + nginx)}\\ AS 65001 \\ eth0: 10.1.0.2 \\ VIP: 192.168.100.1/24};
+  \node[dc, below right=1.7cm and -0.2cm of t] (b) {\textbf{DC-B (FRR + nginx)}\\ AS 65002 \\ eth0: 10.2.0.2 \\ VIP: 192.168.100.1/24};
+  \draw (c) -- node[lab]{10.0.0.0/24} (t);
+  \draw (t.south west) ++(1.0,0) coordinate (ta) -- node[lab, midway]{eBGP\, 10.1.0.0/24} (a.north);
+  \draw (t.south east) ++(-1.0,0) coordinate (tb) -- node[lab, midway]{eBGP\, 10.2.0.0/24} (b.north);
+  \node[lab, below=0.15cm of a, xshift=0.0cm] {anuncia 192.168.100.0/24};
+  \node[lab, below=0.15cm of b] {anuncia 192.168.100.0/24};
+\end{tikzpicture}
+\caption{Topologia proposta no ambiente GNS3}
+\label{fig:topologia}
+\end{figure}
+
+\hspace*{12pt}Notas de conceção, a validar na fase de montagem:
+
+\begin{itemize}
+    \item O endereço de serviço reside numa interface \texttt{lo} ou \textit{dummy} em cada DC, com máscara /24, de modo a existir uma rota ligada para o prefixo que o FRR anuncia com \texttt{network}.
+    \item O cliente pode ser um nó VPCS (incluído no GNS3) para testes simples de \texttt{ping}/\texttt{traceroute}, ou uma VM Linux (\textit{appliance} GNS3) para testes com \texttt{iperf3} e \texttt{nginx}.
+    \item O prefixo 192.168.100.0/24 é de uso privado e serve apenas para o laboratório. Na Internet, prefixos \textit{anycast} são endereços públicos, e por convenção prefixos IPv4 mais específicos que /24 são geralmente filtrados.
+    \item O FRR recente exige política nas sessões eBGP para trocar rotas~\cite{bgp:rfc8212}; no laboratório usar-se-á \texttt{no bgp ebgp-requires-policy} (ou \textit{route-maps} explícitos, que serão necessários de qualquer forma na Experiência~5).
+    \item O router de trânsito necessita de reencaminhamento IP ativo (\texttt{net.ipv4.ip\_forward=1}).
+    \item A topologia GNS3 é exportada em ficheiro \texttt{.gns3} e as imagens em \texttt{.gns3a} (\textit{appliance}), garantindo reprodutibilidade.
+    \item \textbf{Limitação:} com um único cliente, o ``mais próximo'' resulta apenas dos atributos e da política definidos. Para mostrar áreas de captação (\textit{catchments}) distintas será necessário um segundo cliente ligado a um segundo router de trânsito; fica como extensão da Experiência~5.
+\end{itemize}
+
+\vspace*{6pt}
+\noindent \textbf{Configuração de referência para o DC-A} (\textbf{a validar} na Experiência~1; o DC-B é análogo com AS 65002):
+
+\begin{lstlisting}
+router bgp 65001
+ bgp router-id 10.1.0.2
+ no bgp ebgp-requires-policy
+ neighbor 10.1.0.1 remote-as 65000
+ !
+ address-family ipv4 unicast
+  network 192.168.100.0/24
+ exit-address-family
+\end{lstlisting}
+
+\vspace*{12pt}
+\section{Guião Laboratorial Preliminar}\label{sec:guiao}
+\vspace*{10pt}
+
+\hspace*{12pt}O guião será refinado após a autorização da proposta. Os resultados esperados abaixo são hipóteses derivadas da documentação, a confirmar ou refutar pelas medições efetuadas; nenhuma medição foi ainda registada neste documento. Cada experiência gera pelo menos uma captura com o nome \texttt{DD-2627-Proj-Grp}\texttt{\grupoXY}\texttt{-Cap02-NN.pcapng}.
+
+\subsection{Experiência 1: Sessões BGP}
+
+\noindent \textbf{Objetivo.} Estabelecer as sessões eBGP e perceber o seu ciclo de vida.\\
+\textbf{Procedimento.} Iniciar a topologia no GNS3 (botão \textit{Start}), configurar o FRR em cada nó (\texttt{vtysh}), lançar a captura Wireshark no fio entre o cliente e o router de trânsito e capturar o arranque das sessões.\\
+\textbf{Observar.} \textit{Handshake} TCP na porta 179; mensagens OPEN (ASN, \textit{Hold Time}, \textit{BGP Identifier}, \textit{capabilities}); KEEPALIVE e respetivo intervalo.\\
+\textbf{Perguntas.} Porque usa o BGP TCP? Qual o \textit{Hold Time} negociado? Recordar que o RFC~4271 sugere 90~s de \textit{hold} e 30~s de \textit{keepalive}, ao passo que o FRR usa por omissão 180~s e 60~s (perfil tradicional) e 9~s e 3~s no perfil \textit{datacenter}; \textbf{confirmar com \texttt{show bgp neighbor} e com a captura}.\\
+\textbf{Captura:} \capfile{01}.
+
+\subsection{Experiência 2: Anúncio \textit{anycast} e seleção de caminho}
+
+\noindent \textbf{Objetivo.} Verificar que o router de trânsito recebe o mesmo prefixo de dois AS e escolhe um.\\
+\textbf{Procedimento.} Com a topologia GNS3 em execução e ambos os DC a anunciar 192.168.100.0/24, consultar \texttt{show bgp ipv4 unicast 192.168.100.0/24} e a FIB; gerar tráfego do cliente (VPCS ou VM Linux) e identificar (nas respostas do \texttt{nginx}) que DC serve os pedidos; alterar \texttt{local-preference} e o comprimento do \textit{AS path} e ver o efeito. Usar a captura Wireshark num fio eBGP para confirmar os UPDATEs.\\
+\textbf{Observar.} UPDATE com NLRI e atributos ORIGIN, AS\_PATH, NEXT\_HOP.\\
+\textbf{Perguntas.} Com atributos iguais, qual o critério de desempate usado pelo FRR? O que muda com \texttt{bgp bestpath as-path multipath-relax} (necessário para \textit{multipath} entre AS diferentes)? O que acontece a ligações TCP se o caminho mudar a meio?\\
+\textbf{Captura:} \capfile{02}.
+
+\subsection{Experiência 3: Falha e convergência}
+
+\noindent \textbf{Objetivo.} Medir o \textit{failover} para diferentes tipos de falha. \textbf{A forma de injetar a falha determina o que se mede}, pelo que serão comparadas quatro variantes:
+
+\begin{enumerate}[label=(\alph*)]
+    \item \textbf{Paragem do nó GNS3} (botão \textit{Stop} no nó DC-A ou suspensão da VM): hipótese de que o fecho da ligação TCP (FIN/RST) e/ou uma NOTIFICATION derrubem a sessão de imediato, sem esperar pelo \textit{Hold Timer};
+    \item \textbf{Falha silenciosa do fio} (remover o cabo virtual entre DC-A e o router de trânsito no GNS3, ou usar \texttt{iptables -j DROP} na porta 179 dentro do nó): aqui o tempo de deteção deve aproximar-se do \textit{Hold Time};
+    \item \textbf{Retirada controlada} do prefixo (por exemplo, remover o \texttt{network} ou o endereço da interface no FRR via \texttt{vtysh}): hipótese de que o UPDATE com \textit{withdrawn routes} seja visível na captura Wireshark;
+    \item \textbf{Falha aplicacional}: parar o \texttt{nginx} com o FRR vivo. A sessão BGP mantém-se e o tráfego continua a ser enviado para um serviço morto, evidenciando a necessidade de uma verificação de saúde (\textit{health check}) que retire o prefixo quando o serviço falha.
+\end{enumerate}
+
+\noindent \textbf{Procedimento.} Fluxo contínuo do cliente (VPCS ou VM Linux) para 192.168.100.1 (\texttt{ping} com intervalo curto ou fluxo UDP com números de sequência); lançar a captura Wireshark no fio de trânsito; registar instantes; restaurar e observar a reconvergência.\\
+\textbf{Métricas.} Tempo de interrupção; pacotes perdidos (aproximadamente taxa de envio $\times$ tempo de interrupção); tempo até à reconvergência.\\
+\textbf{Captura:} \capfile{03}.
+
+\subsection{Experiência 4: BFD}
+
+\noindent \textbf{Objetivo.} Comparar a deteção de falhas silenciosas com \textit{timers} por omissão, \textit{timers} reduzidos e BFD~\cite{bgp:rfc5880,bgp:rfc5881}.\\
+\textbf{Procedimento.} Repetir a variante (b) da Experiência~3 (remoção do fio virtual no GNS3) com três configurações: \textit{timers} por omissão, \textit{Hold Time} reduzido e BFD (por exemplo, intervalos de 300~ms). Repetir cada medição várias vezes (\textbf{N a definir}) e reportar média e dispersão. A captura Wireshark no fio entre o router de trânsito e DC-A permite correlacionar temporalmente os pacotes BFD com a retirada da rota.\\
+\textbf{Observar.} Pacotes de controlo BFD (UDP, porta 3784) e a correlação temporal com a retirada da rota.\\
+\textbf{Perguntas.} Quais os custos de \textit{timers} agressivos (\textit{flapping}, carga)?\\
+\textbf{Captura:} \capfile{04}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Configuração} & \textbf{Deteção (s)} & \textbf{Pacotes perdidos} & \textbf{N} \\
+\midrule
+\textit{Timers} por omissão & \preencher{} & \preencher{} & \\
+\textit{Hold Time} reduzido & \preencher{} & \preencher{} & \\
+BGP + BFD & \preencher{} & \preencher{} & \\
+\bottomrule
+\end{tabular}
+\caption{Modelo da tabela de resultados da Experiência~4 (a preencher com medições do grupo).}
+\label{tab:exp4}
+\end{table}
+
+\subsection{Experiência 5: Latência e política de encaminhamento}
+
+\noindent \textbf{Objetivo.} Demonstrar que o BGP escolhe por \textbf{atributos e política}, não por latência, e como a política pode aproximar essa escolha do desempenho desejado.\\
+\textbf{Procedimento.} Introduzir atraso com \texttt{tc netem} nas interfaces dos nós GNS3 (por exemplo 50~ms para DC-A e 5~ms para DC-B; o \texttt{netem} atua na saída da interface, pelo que o atraso RTT depende de onde é aplicado). (i) Com atributos iguais, verificar se o BGP escolhe o caminho lento. (ii) Fazer o router preferir o DC-B com \texttt{local-preference} (\textit{route-map} de entrada no trânsito) e com \textit{AS path prepending} anunciado pelo DC-A. Medir com \texttt{ping}, \texttt{mtr} e \texttt{iperf3}. O atraso pode igualmente ser emulado diretamente no GNS3 através das propriedades do fio virtual (\textit{link\_delay}) sem recorrer ao \texttt{netem}.\\
+\textbf{Nota de rigor.} O MED só é comparado entre rotas recebidas do \textbf{mesmo AS vizinho}; como DC-A e DC-B pertencem a AS diferentes, o MED não é o instrumento adequado aqui (a menos que se ative \texttt{bgp always-compare-med}, o que se pode explorar como caso de estudo).\\
+\textbf{Extensão.} Segundo cliente atrás de um segundo trânsito (facilmente adicionado no GNS3), para demonstrar áreas de captação distintas.\\
+\textbf{Captura:} \capfile{05}.
+
+\subsection{Experiência 6: Contacto com IaaS (Azure for Students)}
+
+\noindent \textbf{Objetivo.} Ganhar fluência com um \textit{cloud provider} e comparar valores reais com o laboratório.\\
+\textbf{Proposta.} Criar duas VMs Linux em regiões Azure distintas, estabelecer entre elas um túnel (por exemplo, WireGuard) e correr BGP sobre o túnel com FRR; medir RTT real entre regiões e comparar com os valores emulados na Experiência~5. Comparar, de forma conceptual, com serviços de distribuição de tráfego do provider (por exemplo, o DNS-based Azure Traffic Manager, que \textbf{não} é \textit{anycast} IP). Anunciar prefixos para a Internet pública requer recursos que estão fora do âmbito do plano gratuito, pelo que o ensaio em cloud será feito sobre \textit{overlay}.\\
+\textbf{Documentar.} Capturas do portal, configurações e medições. 
+\textbf{Captura:} \capfile{06}, se aplicável.
+
+\vspace*{12pt}
+\section{Métricas de Avaliação}
+\vspace*{10pt}
+
+\begin{itemize}
+    \item \textbf{Tempo de deteção e de convergência} (s), por tipo de falha e configuração, com repetições e dispersão.
+    \item \textbf{Pacotes perdidos} durante a convergência.
+    \item \textbf{Latência} ponta a ponta (\texttt{ping}/\texttt{mtr}) por caminho, e \textbf{débito} (\texttt{iperf3}).
+    \item \textbf{Estabilidade}: ocorrência de \textit{flapping} com \textit{timers} agressivos.
+\end{itemize}
+
+
+\vspace*{12pt}
+\section{Riscos e Mitigações}
+\vspace*{10pt}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{6.4cm}p{7.4cm}}
+\toprule
+\textbf{Risco} & \textbf{Mitigação} \\
+\midrule
+Recursos do anfitrião insuficientes para correr várias VMs/\textit{appliances} em simultâneo & Usar \textit{appliances} leves (FRRouting Linux ou VPCS); fechar outras aplicações; aumentar RAM alocada ao GNS3. \\
+Imagem de \textit{appliance} GNS3 não disponível ou incompatível & Verificar o GNS3 Marketplace e usar a versão recomendada do FRRouting \textit{appliance}; documentar a versão usada. \\
+Comportamento por omissão do FRR (política eBGP, \textit{timers}) & Ler a documentação e confirmar com \texttt{show bgp neighbor} via console GNS3. \\
+Convergência muito lenta com \textit{timers} por omissão & Documentar o valor lento como resultado; reduzir \textit{timers} e usar BFD nas experiências seguintes. \\
+Topologia demasiado complexa & Começar com um router e um DC no GNS3 e acrescentar componentes incrementalmente. \\
+Resultados com muita variação & Repetir medições e automatizar com \textit{scripts} corridos dentro dos nós. \\
+Projecto GNS3 difícil de partilhar & Exportar a topologia (\texttt{.gns3}) e as imagens de \textit{appliance} (\texttt{.gns3a}) e incluir um \texttt{README.md} com instruções de importação. \\
+\bottomrule
+\end{tabular}
+\caption{Riscos identificados e respetivas mitigações.}
+\label{tab:riscos}
+\end{table}
+
+\vspace*{12pt}
+\section{Plano de Trabalho Previsto}
+\vspace*{10pt}
+
+\begin{enumerate}
+    \item \textbf{Estudo teórico:} RFC~4271, RFC~4786, RFC~7094, RFC~5880/5881 e literatura~\cite{bgp:dutt,bgp:def_guide}.
+    \item \textbf{Instalação e configuração do GNS3}: instalar o GNS3 VM (ou GNS3 local), importar o \textit{appliance} FRRouting e validar a conectividade básica.
+    \item \textbf{Montagem da topologia no GNS3} e Experiências 1 e 2.
+    \item \textbf{Injeção de falhas} (via interface GNS3 e comandos nos nós) e medições (Experiências 3 e 4).
+    \item \textbf{Política e latência} com emulação de atraso nos fios GNS3 (Experiência 5).
+    \item \textbf{Cloud} (Experiência 6).
+    \item \textbf{Redação} progressiva do relatório, com capturas referenciadas pelo nome do ficheiro e fontes citadas.
+\end{enumerate}

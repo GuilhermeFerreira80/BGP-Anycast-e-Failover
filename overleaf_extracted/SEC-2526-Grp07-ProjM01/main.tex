@@ -1,0 +1,112 @@
+\documentclass{Setup/template_isec_class}
+
+%--------------------------------------
+\usepackage{float}
+\usepackage{Setup/template_isec_package}
+\usepackage{extras}
+%--------------------------------------
+
+\begin{document}
+
+% --- Definições de Título e Autores ---
+\newcommand{\titulotrabalho}{\footnotesize Implementação e Análise de um Sistema de Deteção de Intrusões (IDS) com Suricata}
+\newcommand{\autorestrabalho}{\footnotesize Guilherme Marques Ferreira, Rodrigo Miguel Coimbras Andrade e Guilherme Ziemer Constante}
+
+\pagestyle{empty}
+\includepdf{Inicio/CapaProjetoM01-1}
+
+\newpage
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[CO]{\nouppercase{\truncate{\headwidth}{\titulotrabalho}}}
+\fancyhead[CE]{\nouppercase{\autorestrabalho}}
+\fancyfoot[CO,CE]{\thepage}
+
+% --- PARTE PRÉ-TEXTUAL (Numeração Romana: i, ii, iii...) ---
+\pagenumbering{roman}
+
+% Resumo PT
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Resumo}
+\input{Inicio/resumo}
+
+% Epígrafe, Dedicatória e Agradecimentos
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Ep\'{\i}grafe}
+\input{Inicio/epigrafe}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Dedicat\'{o}ria}
+\input{Inicio/dedicatoria}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Agradecimentos}
+\input{Inicio/agradecimentos}
+
+% --- ÍNDICES ---
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice}
+\tableofcontents
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice de tabelas}
+\listoftables
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice de figuras}
+\listoffigures
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Lista de abreviaturas}
+\input{Inicio/lista_abreviaturas}
+
+% --- CORPO DO TRABALHO (Numeração Árabe: 1, 2, 3...) ---
+% A partir daqui, cada \input deve começar com \chapter{...} no ficheiro .tex
+\newpage
+\pagenumbering{arabic}
+
+% CAPÍTULO 1: Proposta (Substitui o lugar do antigo "Título do Primeiro Capítulo")
+\input{Inicio/abstract} 
+
+
+% CAPÍTULO 3
+\input{Capitulos/capitulo2}
+
+% CAPÍTULO 4
+\input{Capitulos/capitulo3}
+
+% CAPÍTULO FINAL: Conclusão
+\input{Capitulos/conclusao}
+
+% --- REFERÊNCIAS ---
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Refer\^{e}ncias bibliogr\'{a}ficas}
+\nocite{*}
+\bibliographystyle{IEEEtran}
+\bibliography{bibliografia}
+
+% --- ANEXOS ---
+\newpage
+\chapter*{Anexos}
+\addcontentsline{toc}{chapter}{Anexos}
+
+\newcommand{\tituloanexoA}{Título do Anexo A}
+\newpage
+\phantomsection
+\addcontentsline{toc}{section}{Anexo A - \tituloanexoA}
+\input{Anexos/anexoA}
+
+\newpage
+\thispagestyle{empty}
+\input{Setup/ultima_pagina}
+
+\end{document}

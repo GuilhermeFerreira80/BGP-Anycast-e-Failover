@@ -1,0 +1,259 @@
+
+% Abstract
+%--------------------------------------
+
+
+	\chapter{Introdução}
+	\section{Enquadramento}
+
+\vspace*{2pt}
+\hspace*{12pt}A evolução exponencial das ameaças cibernéticas tem demonstrado que as barreiras defensivas convencionais, baseadas meramente em filtragem de pacotes estática, são hoje obsoletas perante ataques complexos. A resiliência das infraestruturas modernas exige uma transição para modelos de \textbf{Segurança Ativa}, onde a inspeção profunda de pacotes (DPI) e a análise comportamental em tempo real permitem salvaguardar a confidencialidade e integridade dos ativos digitais. 
+
+\vspace*{8pt}
+\hspace*{12pt}O objetivo deste trabalho reside na exploração experimental do Suricata configurado em modo de prevenção ativa (IPS). O objetivo primordial é analisar a capacidade de resposta do sistema perante cenários de intrusão simulados. Para tal, será utilizada uma infraestrutura laboratorial onde a distribuição \textbf{Parrot Security} atuará como fonte de ataque, recorrendo a ferramentas de auditoria como o \textbf{Nmap} para a execução de \textit{scans} e reconhecimento de vulnerabilidades.
+
+\vspace*{8pt}
+\hspace*{12pt}Através desta abordagem, pretende-se não só configurar e validar regras de deteção customizadas, mas também dissecar a forma como o Suricata gera alertas detalhados e logs de eventos, correlacionando-os com as capturas de tráfego obtidas via \textbf{Wireshark}. Em suma, este projeto visa demonstrar a viabilidade e a eficácia do Suricata na proteção de sistemas, convertendo a análise teórica de segurança num modelo prático de defesa ativa.
+
+\vspace*{12pt}
+	\section{Conceitos \& Palavras Chaves }
+\vspace*{10pt}
+
+\vspace*{2pt}
+\hspace*{12pt}Nesta secção, são apresentados os conceitos fundamentais para a compreensão do sistema de proteção de rede a implementar, bem como as tecnologias que sustentam a vertente experimental do projeto. 
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{\textbf{Intrusion Detection System} (IDS) vs. \textbf{Intrusion Prevention System} (IPS):} Enquanto o IDS atua como um sensor passivo, gerando visibilidade e alertas sobre potenciais incidentes sem interferir no tráfego, o modo IPS assume uma postura de segurança ativa. Neste último, o Suricata é posicionado \textit{inline}, permitindo-lhe descartar pacotes em tempo real mal correspondam a uma assinatura de ataque. 
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{Deep Packet Inspection} (DPI): Ao contrário da filtragem tradicional que apenas analisa a camada de rede e transporte, a tecnologia DPI permite ao Suricata dissecar a camada de aplicação. Isto possibilita a identificação de ameaças camufladas dentro do conteúdo (payload) de protocolos como HTTP, DNS ou TLS. 
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{Arquitetura Multithreaded:} Diferenciando-se de outras soluções como o Snort (nas suas versões originais), o Suricata utiliza processamento paralelo. Esta capacidade permite distribuir a carga de análise por diversos núcleos do processador, mitigando o risco de perda de pacotes (\textit{packet drop}) em redes com elevado débito. 
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{Motor de Assinaturas e Regras:} Corresponde à base de conhecimento do sistema. Cada regra define padrões específicos (como sequências de bytes ou comportamentos de protocolo) que, quando detetados, despoletam uma ação predefinida: \verb|alert|, \verb|drop|, \verb|reject| ou \verb|pass|. 
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{Anomalias de Protocolo:} Refere-se a comportamentos que violam as normas estabelecidas pelos RFCs. O Suricata consegue detetar ataques "zero-day" identificando pacotes malformados que ferramentas de \textit{scanning} ou \textit{fuzzing} utilizam para explorar vulnerabilidades.
+
+
+ \vspace*{45pt}
+\begin{flushleft}
+	\chapter{Proposta}
+\end{flushleft}
+\vspace*{10pt}
+
+\vspace*{12pt}
+\vspace*{10pt}
+
+\hspace*{12pt}Os sistemas de deteção e prevenção de intrusões (IDS/IPS) desempenham um papel central, permitindo uma visibilidade profunda sobre o tráfego de rede e a capacidade de interrupção imediata de fluxos maliciosos. A ferramenta selecionada para o presente projeto é o \textbf{Suricata}, um motor de segurança de última geração e \textit{open-source}. Destacando-se pela sua arquitetura de alto desempenho baseada em \textit{multithreading} e pela capacidade de \href{https://www.google.com/search?q=Deep+Packet+Inspection&sca_esv=62b03b7345eac9c6&sxsrf=ANbL-n7xfKbVvKgtGr4QDFi8TCu6Bd2_9Q\%3A1771966370415&ei=og-eaaL3GJbz7M8Px4KloA4&biw=1396&bih=670&ved=2ahUKEwjOvfmagfOSAxWwNPsDHTpTDvkQgK4QegQIARAD&uact=5&oq=dpi+packets+meaning&gs_lp=Egxnd3Mtd2l6LXNlcnAiE2RwaSBwYWNrZXRzIG1lYW5pbmcyCBAAGIAEGKIEMggQABiABBiiBDIIEAAYgAQYogQyCBAAGIAEGKIEMgUQABjvBUi_XlBlWPdbcAJ4AZABAJgBnQGgAdEPqgEEMC4xNrgBA8gBAPgBAZgCEqACwBDCAgoQABiwAxjWBBhHwgINEAAYgAQYsAMYQxiKBcICBRAAGIAEwgIGEAAYFhgewgIIEAAYFhgKGB7CAgoQABiABBhDGIoFwgIIEAAYgAQYywHCAgYQABgNGB7CAgUQIRigAcICBRAhGJ8FmAMAiAYBkAYKkgcEMi4xNqAHvUiyBwQwLjE2uAe4EMIHCjAuMTMuNC41LTHIB1iACAA&sclient=gws-wiz-serp&mstk=AUtExfA4JUf3CGfyHVxoEGZkQ7as7RxlFmnCtiT8U3tYceK6bEpwJqpCJ4ZyComj9afQUwjRx86aAQhqBpjcHvVRJ6dBm5hSAwGG8_BbKX4k4pmuIP2ikYgtL6MHt0STELQiShRxt-PMSHDX9oXDlPZzMWJsqRIuY_8lXi83u13v1iGanFcA2JmRF3gUlt70XsoaM5D9Zq384aDZePpo2I5ttPZMZfp_ZfA8MhVl83TZ5VuHuow9vI7HbaoF2SCBPDFI4oRbsodj4fa7SG6krtti48Zh&csui=3}{Deep Packet Inspection} (DPI), o Suricata oferece maior eficiência na identificação de protocolos complexos e na mitigação de ataques em redes de elevado trafego. 
+
+\vspace*{12pt}
+	\section{Evolução Histórica do Suricata }
+\vspace*{10pt}
+
+\textbf{1. Início (1980-1990):} 
+
+\vspace*{10pt}
+\href{https://ostec.blog/en/perimeter/ids-history-concept-terminology/}{\textbf{IDS: History, Concept, and Terminology (Ostec Blog)}} 
+
+\vspace*{10pt}
+\hspace*{12pt}Diferente do que se possa imaginar, o IDS já havia deixado de ser apenas um conceito teórico nos anos 80. Entre 1984 e 1986, surgiu o \textbf{IDES} (\textit{Intrusion Detection Expert System}), um protótipo funcional que introduziu a detecção baseada em desvios estatísticos de comportamento e regras de violação conhecidas. Até o final daquela década, o campo já contava com diversos sistemas que combinavam análises estatísticas para identificar atividades intrusivas de forma automatizada, pavimentando o caminho para os sistemas de monitoramento de tráfego que se consolidariam a seguir. 
+
+\vspace*{12pt}
+\textbf{2. Snort (1998):} 
+
+\vspace*{5pt}
+\href{https://www.snort.org/}{\textbf{Snort - Network Intrusion Detection \& Prevention System (Página Oficial)}} 
+
+\vspace*{5pt}
+\hspace*{12pt}Em 1998, Marty Roesch lançou o \textbf{Snort}, que se tornou o motor de detecção e prevenção (IDS/IPS) de código aberto mais popular do mundo. O Snort foi pioneiro ao definir uma linguagem de regras simples e eficaz para identificar ameaças e alertar os administradores de rede. 
+
+\vspace*{5pt}
+\href{https://secure.cisco.com/secure-firewall/docs/snort-3-adoption}{\textbf{Snort 3 Adoption and Architecture Guide (Cisco Secure Firewall Documentation)}} 
+
+\vspace*{5pt}
+\hspace*{12pt}\textbf{O Problema:} O Snort original foi construído sobre uma arquitetura de \textbf{thread única} (\textit{single-thread}). Conforme as velocidades de rede saltaram de 100 Mbps para 1 Gbps e além, ele começou a enfrentar gargalos: não conseguia processar pacotes rápido o suficiente em apenas um núcleo de CPU, resultando em perda de pacotes e pontos cegos na segurança. 
+
+
+\vspace*{12pt}
+\textbf{3. Suricata (2009):} 
+
+\vspace*{5pt}
+\href{https://docs.suricata.io/en/latest/what-is-suricata.html}{\textbf{Introduction to Suricata - What is Suricata? }\textbf{(Documentação Oficial)}} 
+
+\vspace*{5pt}
+\hspace*{12pt}Para resolver as limitações de escala das ferramentas existentes, a \textbf{OISF} (\textit{Open Information Security Foundation}) desenvolveu o \textbf{Suricata}. Ele nasceu como uma \textit{engine} open source de alta performance, atuando simultaneamente como IDS, IPS e monitoramento de segurança de rede (NSM). 
+
+\vspace*{5pt}
+\href{https://docs.suricata.io/en/latest/performance/runmodes.html}{\textbf{Introduction to Suricata - What is Suricata? }\textbf{(Documentação Oficial)}} 
+
+\vspace*{5pt}
+\textbf{Principais Melhorias:} 
+
+\hspace*{12pt}\textbf{Multithreading Nativo:} O Suricata divide o processamento entre os diferentes núcleos do processador. Em redes de alta velocidade, ele escala horizontalmente ao distribuir a carga por múltiplos núcleos da CPU, otimizando o rendimento e evitando a perda de dados. Isso permite que ele aproveite ao máximo o hardware moderno. 
+
+\vspace*{5pt}
+\href{https://suricata.io/features/}{\textbf{Suricata Engine: Key Features and Capabilities (OISF)}} 
+
+\vspace*{5pt}
+\hspace*{12pt}\textbf{Identificação Automática de Protocolo:} Enquanto sistemas antigos dependiam muito de portas fixas (ex: porta 80 para HTTP), o Suricata analisa o conteúdo real do pacote. Se houver tráfego HTTP rodando em uma porta não convencional (como a 4444), ele identifica o protocolo automaticamente e aplica as regras corretas. 
+
+\hspace*{12pt}\textbf{Extração de Arquivos e Logs:} Além da simples detecção, o Suricata permite extrair arquivos suspeitos diretamente do fluxo de tráfego em tempo real para análises posteriores, oferecendo uma visibilidade muito mais profunda do que ocorre na rede. 
+
+
+ \vspace*{12pt}
+	\section{Funcionamento Interno e Arquitetura do Suricata}
+\vspace*{10pt}
+\textbf{\href{https://www.stamus-networks.com/blog/how-does-suricata-work}{Blog Stamus Networks: Funcionamento do Suricata}}
+
+\textbf{\href{https://library.nagios.com/techtips/suricata-deep-dive-what-why-how/)}{Nagios Library: Análise técnica do Suricata}}
+\vspace*{10pt}
+
+\vspace*{2pt}
+\hspace*{12pt}\textbf{1. Captura de Tráfego e Mecanismos de Zero Copy} O Suricata captura o tráfego em modo promíscuo através de interfaces como \href{https://docs.suricata.io/en/latest/capture-hardware/af-packet.html}{AF\_PACKET} (no Linux) ou \href{https://www.winpcap.org/}{WinPcap}\textbf{/}\href{https://npcap.com/}{Npcap} (no Windows). Para garantir a performance em redes de alta velocidade (1Gbps+), utiliza-se o \textbf{AF\_PACKET} \textbf{v3} com suporte a \href{https://ieeexplore.ieee.org/abstract/document/4696190}{Zero Copy}. Este mecanismo permite que o motor aceda aos pacotes diretamente na memória da placa de rede, evitando que o CPU perca ciclos a copiar dados entre o kernel e o espaço de utilizador. 
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{2. Desmontagem, Análise (Decoding) }Após a captura, o Suricata "desmonta" os pacotes para identificar protocolos. No entanto, o seu grande diferencial é a gestão em \href{https://docs.suricata.io/en/latest/performance/runmodes.html}{Multithreading}\textbf{ (Workers Mode)}. 
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{3. Cruzamento de Dados (Matching) e Algoritmos de Pesquisa} O motor compara o tráfego com milhares de assinaturas em tempo real. Para evitar latência, não utiliza uma pesquisa linear. Em vez disso, recorre a algoritmos avançados como o \href{https://docs.suricata.io/en/latest/performance/hyperscan.html}{Hyperscan} (da Intel) ou \href{https://ieeexplore.ieee.org/document/4317914?section=abstract}{Aho-Corasick}, que permitem procurar múltiplos padrões simultaneamente numa única passagem pelos dados. Este processo é essencial para identificar ameaças conhecidas sem comprometer a largura de banda.
+
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{4. Inspeção Profunda (DPI) e Stream Reassembly} O Suricata é um motor de DPI por excelência. Ele não analisa apenas pacotes isolados, mas reconstrói fluxos completos através do \href{https://docs.suricata.io/en/latest/devguide/internals/engines/stream/inspection_raw_data.html}{Stream Reassembly Engine}.
+
+\vspace*{8pt}
+\hspace*{12pt}\textbf{5. Tomada de Decisão e Modos de Operação (IDS vs IPS)} A resposta do sistema depende do modo de configuração:
+
+\begin{itemize}
+    \item \textbf{Modo IDS (Passive):} O Suricata recebe uma cópia do tráfego (via SPAN port ou TAP). Se detetar uma ameaça, gera um alerta no ficheiro \href{https://docs.suricata.io/en/latest/output/eve/eve-json-output.html}{eve.json} e logs de segurança, mas não interrompe a ligação.
+    \item \textbf{Modo IPS (Active/Inline):} O Suricata coloca-se diretamente no caminho do tráfego, utilizando tecnologias como \textbf{NFQUEUE} ou \textbf{AF\_PACKET IPS }(\href{https://docs.suricata.io/en/latest/ips/setting-up-ipsinline-for-linux.html}{Setting up IPS/inline for Linux}). Nestes modos, o motor comunica com o \textit{firewall} do sistema (\href{https://www.netfilter.org/projects/libnetfilter_queue/}{Netfilter}/\href{https://www.netfilter.org/projects/iptables/index.html}{iptables}) para emitir veredictos em milissegundos: \textbf{Pass} (permitir), \textbf{Drop} (bloquear e descartar o pacote) ou \textbf{Reject} (bloquear e enviar um reset TCP ao atacante).
+\end{itemize}
+
+
+
+
+%-------------------------------------------------
+\vspace{10pt}
+\section{Topologia da Rede}
+
+A arquitetura laboratorial foi desenhada no simulador \textbf{GNS3 (v2.2.56.1)}, adotando uma configuração de inspeção \textit{inline} (em linha). Esta disposição é estratégica, pois posiciona o sistema de segurança como um ponto de passagem obrigatório (\textit{choke point}), garantindo que todo o fluxo de dados seja analisado antes de atingir o destino.
+
+Topologia composta por:
+
+\begin{itemize}
+	\item \textbf{Máquina de Ataque:} Uma máquina, otimizada para testes de penetração. Será a origem das simulações de intrusão, utilizando por exemplo, o \textbf{Nmap} para reconhecimento e exploração de vulnerabilidades. 
+	
+	\item \textbf{Nó de Segurança Ativa (Suricata IPS):} O elemento central da topologia. Ao contrário de uma configuração passiva, esta máquina opera com o motor \textbf{Suricata} configurado em modo \textbf{IPS}. Utiliza duas interfaces de rede sem endereçamento IP direto ou via \textbf{NFQUEUE}, intercetando o tráfego entre a rede externa e a rede interna. 
+	
+	\item \textbf{Segmento Interno (Vítima/Servidor):} Representa os ativos a proteger. Esta máquina simula um servidor de produção que apenas comunica com o exterior através do filtro imposto pelo Suricata. 
+	
+	\item \textbf{Infraestrutura de Comutação (GNS3 Switches):} Responsáveis pela interligação física virtual dos dispositivos, garantindo que não existem caminhos alternativos que permitam contornar o IPS (\textit{evasion}). 
+	
+
+\end{itemize}
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=1\textwidth]{Setup/topologiaIMG.png}
+	\caption{Topologia utilizada durante a simulação no GNS3}
+	\label{fig:topologiaIMG}
+\end{figure}
+
+\vspace{10pt}
+\section{Aspetos mais relevantes sobre o Suricata}
+
+\vspace{6pt}
+\noindent\textbf{Threat Detection: }
+
+\begin{itemize}
+	\item O Suricata examina o tráfego de rede de forma contínua em busca de padrões maliciosos, comparando o fluxo de dados com uma vasta base de dados de assinaturas e regras customizadas. Estas assinaturas funcionam como "impressões digitais" de ameaças, permitindo identificar \textit{malware}, tentativas de \textit{exploit} e atividades suspeitas com elevada precisão. 
+	
+\end{itemize}
+
+\vspace{6pt}
+\noindent\textbf{Deep Packet Inspection (DPI): }
+
+\begin{itemize}
+	\item Ao contrário dos sistemas de filtragem convencionais, o Suricata analisa não apenas os cabeçalhos (IP/Porta), mas também o \textit{payload} dos pacotes. Esta inspeção profunda é essencial para detetar ameaças camufladas em protocolos de aplicação ou dentro de ficheiros transferidos na rede. 
+\end{itemize}
+
+\vspace{6pt}
+\noindent\textbf{Protocol Analysis:}
+
+\begin{itemize}
+	\item O motor de análise possui a capacidade de interpretar diversos protocolos de rede (HTTP, DNS, TLS, etc.). Isto permite detetar anomalias comportamentais, como o uso de protocolos em portas não padronizadas ou tentativas de abuso de vulnerabilidades específicas em métodos de comunicação. 
+\end{itemize}
+
+\vspace{6pt}
+\noindent\textbf{Network Traffic Baselining: }
+
+\begin{itemize}
+	\item Através da monitorização constante, é possível estabelecer uma "linha de base" do tráfego normal. Esta funcionalidade permite que, futuramente, algoritmos de \textit{machine learning} utilizem os dados do Suricata para identificar desvios estatísticos que possam indicar ataques persistentes ou exfiltração de dados. 
+\end{itemize}
+
+\vspace{6pt}
+\noindent\textbf{Threat Hunting:  }
+
+\begin{itemize}
+	\item A riqueza e o detalhe dos \textit{logs} gerados (especialmente em formato JSON) transformam o Suricata numa ferramenta indispensável para a investigação forense. Profissionais de segurança podem utilizar estes metadados para correlacionar eventos e procurar proativamente ameaças ocultas que não ativaram alertas imediatos. 
+\end{itemize}
+
+\vspace*{20pt}
+
+
+\section{Guião Laboratorial: Exploração Experimental do Suricata IPS}
+
+Este guião descreve os procedimentos necessários para reproduzir o ambiente de segurança ativa, desde a configuração da topologia até à mitigação de ataques de reconhecimento.
+
+\subsection{Cenário de Teste e Topologia}
+A rede laboratorial é composta por três nós principais no GNS3:
+\begin{itemize}
+    \item \textbf{Atacante (Parrot Security):} IP 10.0.0.10
+    \item \textbf{IPS (Suricata):} Configurado em modo Inline via AF\_PACKET.
+    \item \textbf{Vítima (Ubuntu Server):} IP 10.0.0.20
+\end{itemize}
+
+\subsection{Fase 1: Configuração do Motor de Prevenção (IPS)}
+Para que o Suricata atue de forma ativa no GNS3, configuramos o modo AF\_PACKET no ficheiro de configuração principal.
+
+\begin{verbatim}
+# Edição do ficheiro /etc/suricata/suricata.yaml
+af-packet:
+  - interface: eth0
+    cluster-id: 99
+    cluster-type: cluster_flow
+    copy-mode: ips
+    copy-iface: eth1
+  - interface: eth1
+    cluster-id: 98
+    cluster-type: cluster_flow
+    copy-mode: ips
+    copy-iface: eth0
+\end{verbatim}
+
+\subsection{Fase 2: Implementação de Regras de Bloqueio}
+Nesta fase, cria-se uma regra de descarte (drop) para interromper o tráfego do Nmap.
+
+\begin{verbatim}
+# Adicionar ao ficheiro /etc/suricata/rules/local.rules:
+drop tcp any any -> any any (msg:"Nmap Scan Bloqueado"; flags:S; sid:1000002; rev:1;)
+\end{verbatim}
+
+\subsection{Fase 3: Execução e Validação Experimental}
+Os passos seguintes permitem validar a eficácia da solução:
+
+\begin{enumerate}
+    \item \textbf{Início do Serviço:} No nó IPS, executar: \\
+    \texttt{suricata -c /etc/suricata/suricata.yaml --af-packet}
+    
+    \item \textbf{Simulação de Ataque:} Na máquina Parrot, iniciar o varrimento: \\
+    \texttt{nmap -sS 10.0.0.20}
+    
+    \item \textbf{Monitorização:} Verificar os descartes em \texttt{/var/log/suricata/fast.log}.
+\end{enumerate}
+
+\subsection{Resultados Esperados}
+Espera-se que o Nmap reporte o alvo como "Filtered", provando que o Suricata interrompeu a comunicação maliciosa.

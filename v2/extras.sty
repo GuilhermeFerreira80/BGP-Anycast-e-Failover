@@ -1,0 +1,55 @@
+
+%%--------------------------------------
+% Onde incluir todos os ficheiros (package)
+% e instruções adicionais para este projeto
+%
+%-------------------
+% Obs#1 - referências bibliográficas
+% Descomentar se quiser usar o estilo APA para as referências bibliográficas
+%\usepackage{apacite}
+
+%-------------------
+% Hipertexto, links e endereços web
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{breaklinks=true}
+\usepackage{notoccite}
+%-------------------
+% Legendas (tabelas e figuras)
+\usepackage{caption}
+\usepackage{subcaption}
+%---------------------
+
+
+% --- Pacotes adicionais para o projeto BGP Anycast ---
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc}
+\usepackage{listings}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+
+% Listagens (configuracoes, comandos)
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!30},
+  backgroundcolor=\color{black!3},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  xleftmargin=6pt, xrightmargin=6pt
+}
+
+% Marcador visivel para o que o grupo TEM de preencher/validar
+% (procurar por "PREENCHER" antes de entregar e remover todos)
+\newcommand{\preencher}[1]{\textcolor{red}{\textbf{[PREENCHER: #1]}}}
+
+% Deve colocar neste espaço todas as packages e comandos adicionais que considerar necessários acrescentar
+
+
+%--------------------------------------
+
