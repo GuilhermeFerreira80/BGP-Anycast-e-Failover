@@ -4,6 +4,8 @@ Lê e segue **obrigatoriamente** a pipeline completa definida em [`AGENTS.md`](A
 
 Resumo rápido antes de qualquer edição:
 1. Verifica a branch atual (`git branch --show-current`) — nunca trabalhes diretamente na `main`; usa `guilherme`, `rodrigo` ou `goncalo`.
-2. Respeita a estrutura (`relatorio/`, `gns3/`, `capturas/`, `scripts/`, `logs/`, `docs/`). Não edites `arquivo/`.
-3. Antes de fazer commit, atualiza **sempre** `logs/WORKLOG.md` e `logs/REGISTO_IA.md` (e `logs/MEDICOES.csv` se houver medições).
-4. Faz commit no formato `[<branch>/<area>] <descrição>` e push para `origin <branch>`.
+2. Somos o **Grupo 04 (`Grp04`)** — tema **Global CDN (BGP Anycast + CDN Edge + Stateful Web App)**.
+3. No relatório (`relatorio/`): **nunca uses negrito (`\textbf`) no corpo do texto**, mantém o Resumo/Abstract e `bookmarksnumbered=true`, e usa DEIS.
+4. Capturas Wireshark em `capturas/` com nome `DD-2627-Proj-Grp04-CapXX-NN.pcapng`.
+5. Antes de fazer commit, atualiza **sempre** `logs/WORKLOG.md` e `logs/REGISTO_IA.md` (e `logs/MEDICOES.csv` se houver medições).
+6. Faz commit no formato `[<branch>/<area>] <descrição>` e push para `origin <branch>`.

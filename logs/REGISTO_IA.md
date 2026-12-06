@@ -7,3 +7,4 @@ Este ficheiro serve para registar **todas** as interações relevantes com agent
 | Data | Elemento | Ferramenta / Agente | Tarefa Assistida | Validação Humana Feita |
 |---|---|---|---|---|
 | 2026-12-06 | Guilherme | Antigravity | Inicialização do repositório Git, criação de branches, estrutura de pastas, guião laboratorial, sistema de logs e pipeline de agentes | Estrutura revista e validada localmente pelo aluno; push efetuado para GitHub |
+| 2026-12-06 | Guilherme | Antigravity | Atualização para Grupo 04, foco Global CDN (3 camadas) e correções iniciais do relatório (DEIS, Resumo, bookmarksnumbered) | Feedback do docente integrado e validado pelo aluno |

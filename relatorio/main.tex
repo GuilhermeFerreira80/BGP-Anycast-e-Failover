@@ -14,7 +14,7 @@
 
 
 % --- Dados da capa  ---
-\newcommand{\grupoXY}{07}
+\newcommand{\grupoXY}{04}
 \newcommand{\emailGF}{a2024133874@isec.pt}
 \newcommand{\emailRA}{a2023128407@isec.pt}
 \newcommand{\emailGNF}{a2024139328@isec.pt}
@@ -26,7 +26,7 @@
   \fill[white] ([xshift=190pt,yshift=-158pt]current page.north west) rectangle (current page.south east);
   \begin{scope}[font=\fontfamily{qhv}\selectfont]
   \node[anchor=north west,text width=330pt,align=left,font=\fontfamily{qhv}\fontsize{10}{13}\selectfont] at ([xshift=196pt,yshift=-183pt]current page.north west)
-    {DEPARTAMENTO DE / DEPARTMENT OF\\ENGENHARIA INFORMÁTICA};
+    {DEPARTAMENTO DE / DEPARTMENT OF\\ENGENHARIA INFORMÁTICA E DE SISTEMAS};
   \node[anchor=north west,text width=330pt,align=left,font=\fontfamily{qhv}\fontsize{10}{15}\bfseries\selectfont] at ([xshift=196pt,yshift=-255pt]current page.north west)
     {BGP Anycast e Failover de Camada de Rede\\para Alta Disponibilidade};
   \node[anchor=north west,text width=330pt,align=left,font=\fontfamily{qhv}\fontsize{9.5}{12}\selectfont] at ([xshift=196pt,yshift=-300pt]current page.north west)
@@ -58,6 +58,11 @@
 
 % --- PARTE PRÉ-TEXTUAL (Numeração Romana: i, ii, iii...) ---
 \pagenumbering{roman}
+
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Resumo}
+\input{Inicio/resumo}
 
 % --- ÍNDICES ---
 \newpage
