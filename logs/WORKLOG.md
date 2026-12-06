@@ -13,6 +13,12 @@
 
 ---
 
+### 2026-12-06 23:10 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Objetivo:** Gerar PDF de estudo inicial (`docs/Guia_Estudo_Global_CDN_Grp04.pdf`) cobrindo a arquitetura em 3 camadas (Network/FRR/Anycast, CDN Edge NGINX/HAProxy, Stateful App & Redis/CockroachDB/Galera), diagrama, experiências e perguntas de defesa oral.
+- **Ficheiros alterados:** `docs/Guia_Estudo_Global_CDN_Grp04.pdf`, `logs/WORKLOG.md`, `logs/REGISTO_IA.md`.
+- **Validação / Resultado:** PDF gerado (222 KB) e verificado visualmente.
+- **Próximo passo:** Estudar o guia e iniciar a configuração da Camada 1 no GNS3/PVE.
+
 ### 2026-12-06 22:40 — [main] — Guilherme Ferreira (com Antigravity)
 - **Objetivo:** Atualizar projeto para **Grupo 04 (`Grp04`)** e foco reformulado pelo docente (**Global CDN PoC** em 3 camadas: BGP Anycast em containers FRR multi-router + CDN Edge NGINX/HAProxy + Stateful Web App & Redis/CockroachDB/Galera), além de corrigir falhas apontadas no relatório (`DEIS`, `Resumo`, `bookmarksnumbered=true`, regra de ausência de negrito no corpo).
 - **Ficheiros alterados:** `README.md`, `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `capturas/README.md`, `docs/GUIAO_LABORATORIAL.md`, `relatorio/main.tex`, `relatorio/extras.sty`, `logs/WORKLOG.md`, `logs/REGISTO_IA.md`.

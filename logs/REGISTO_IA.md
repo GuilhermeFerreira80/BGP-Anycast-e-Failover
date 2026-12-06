@@ -8,3 +8,4 @@ Este ficheiro serve para registar **todas** as interações relevantes com agent
 |---|---|---|---|---|
 | 2026-12-06 | Guilherme | Antigravity | Inicialização do repositório Git, criação de branches, estrutura de pastas, guião laboratorial, sistema de logs e pipeline de agentes | Estrutura revista e validada localmente pelo aluno; push efetuado para GitHub |
 | 2026-12-06 | Guilherme | Antigravity | Atualização para Grupo 04, foco Global CDN (3 camadas) e correções iniciais do relatório (DEIS, Resumo, bookmarksnumbered) | Feedback do docente integrado e validado pelo aluno |
+| 2026-12-06 | Guilherme | Antigravity | Geração do PDF de estudo inicial (`docs/Guia_Estudo_Global_CDN_Grp04.pdf`) | Conteúdo e diagrama revistos pelo aluno para estudo |
