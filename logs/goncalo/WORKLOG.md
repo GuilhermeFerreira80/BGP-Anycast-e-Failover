@@ -5,6 +5,24 @@
 
 ---
 
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-1 (Exp. 5.1) — variantes com *leaseholder* fixado
+- **Objetivo:** Decisão do Gonçalo: controlar a posição do *leaseholder* do CockroachDB (`lease_preferences`) para que não mude a meio de uma série, e medir as duas posições como variantes (lease em B e lease em A), 30 repetições × RTT 0/30/60/100.
+- **Ficheiros alterados:** `scripts/app/exp51.sh` (comando `lease <zona-a|zona-b> [n]`; `resumo` agrupa por variante e calcula a mediana corretamente), `scripts/app/README.md`, `logs/goncalo/MEDICOES.csv` (+240 linhas, variante `lease fixado em zona-b` / `lease fixado em zona-a`).
+- **Nota técnica:** o CockroachDB só aceita `lease_preferences` com `constraints` explícitas; usou-se `constraints = '[]'` (sem restrições à colocação das réplicas). O lease mudou em 2–12 s e foi verificado no fim de cada série (`SHOW RANGES FROM DATABASE cdn WITH DETAILS`): nunca saiu da zona fixada.
+- **Correção:** a mediana do `resumo` anterior usava o elemento inferior quando n é par; as medianas da entrada das 17:50 são esse elemento (ex.: Redis RTT 30: 15,169 → mediana correta 15,194 ms). Os dados brutos não mudaram.
+- **Validação / Resultado (mediana atraso até B ver / mediana escrita, ms):**
+
+  | RTT | Redis | CRDB lease em B | CRDB lease em A |
+  |---|---|---|---|
+  | 0 | 1,423 / 2,219 | 2,671 / 9,084 | 2,925 / 7,496 |
+  | 30 | 15,194 / 2,006 | 2,866 / 130,394 | 33,941 / 68,445 |
+  | 60 | 30,264 / 1,893 | 2,842 / 250,434 | 63,853 / 128,094 |
+  | 100 | 50,272 / 1,879 | 2,991 / 411,072 | 104,011 / 207,961 |
+
+  No CockroachDB a leitura em B viu sempre o item à 1.ª leitura (o "atraso" é a duração dessa leitura). Lease em B: leitura em B local, escrita a partir de A ≈ 4 × RTT. Lease em A: escrita ≈ 2 × RTT, leitura em B ≈ RTT + ~3 ms. Os valores da série "lease livre" a RTT 100 (reps 8–30) coincidem com o regime "lease em A", o que suporta a explicação da mudança de *leaseholder*.
+- **Próximo passo:** GN2-2 (Exp. 5.2): decompor a latência de escrita (quantas idas e voltas WAN por transação) e decidir a posição do lease para a integração (Exp. 6.1).
+
 ### 2026-12-07 17:50 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN2-1 (Exp. 5.1)
 - **Objetivo:** Medir o atraso entre a confirmação de uma escrita na Zona A (`POST` em `app-a1`) e a primeira leitura na Zona B (`GET` em `app-b1`) que a vê, para Redis (B lê da réplica local `redis-b1`) e CockroachDB, com RTT inter-zona 0/30/60/100 ms, 30 repetições cada. Cliente num contentor ligado às duas zonas (`172.16.1.100` + `172.16.2.100`): só a replicação atravessa a WAN; mesmo relógio para escrita e leitura.

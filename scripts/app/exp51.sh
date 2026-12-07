@@ -3,8 +3,9 @@
 #
 # Uso (Git Bash ou Linux, com o ambiente arrancado por zonas.sh up):
 #   sh scripts/app/exp51.sh medir   [n]   Redis e CockroachDB x RTT 0/30/60/100 ms, n repetições (omissão 30)
+#   sh scripts/app/exp51.sh lease <zona-a|zona-b> [n]   só CockroachDB, com o leaseholder fixado nessa zona
 #   sh scripts/app/exp51.sh captura [n]   captura Cap05-01 (Redis, RTT 60 ms, n repetições, omissão 5)
-#   sh scripts/app/exp51.sh resumo        mediana / p95 / máx. do atraso por base de dados e RTT
+#   sh scripts/app/exp51.sh resumo        mediana / p95 / máx. do atraso por base de dados, variante e RTT
 #
 # As linhas são acrescentadas a logs/goncalo/MEDICOES.csv (só valores medidos).
 # Variantes:
@@ -72,6 +73,44 @@ medir() {
   resumo
 }
 
+sql() {  # sql "<instrução>" : corre no CockroachDB (saída CSV, sem cabeçalho)
+  docker exec db-b1 ./cockroach sql --insecure --host=172.16.2.31 --format=csv -e "$1" | tail -n +2
+}
+
+lease_atual() {  # localidades distintas dos leaseholders dos ranges da base de dados cdn
+  sql "SELECT DISTINCT lease_holder_locality FROM [SHOW RANGES FROM DATABASE cdn WITH DETAILS]" | tr -d '\r' | tr '\n' ' '
+}
+
+fixar_lease() {  # fixar_lease zona-a|zona-b : lease_preferences nas tabelas e espera que o lease mude
+  z=$1
+  for t in cart_items sessions; do
+    # constraints='[]' (sem restrições às réplicas) é exigido pelo CockroachDB para aceitar lease_preferences.
+    docker exec db-b1 ./cockroach sql --insecure --host=172.16.2.31 -e \
+      "ALTER TABLE cdn.$t CONFIGURE ZONE USING constraints = '[]', lease_preferences = '[[+region=$z]]'" >/dev/null
+  done
+  printf ">> lease_preferences = region=%s; à espera do leaseholder" "$z"
+  for i in $(seq 1 60); do
+    if [ "$(lease_atual)" = "region=$z " ]; then echo " ok (${i}x2 s)"; return 0; fi
+    printf '.'; sleep 2
+  done
+  echo; echo "O leaseholder não mudou para $z em 120 s (atual: $(lease_atual))"; exit 1
+}
+
+medir_lease() {  # medir_lease zona-a|zona-b [n] : só CockroachDB, com o leaseholder fixado
+  z=$1; n=${2:-30}
+  backend cockroach
+  fixar_lease "$z"
+  for rtt in 0 30 60 100; do
+    if [ "$rtt" = 0 ]; then $NETEM off >/dev/null; else $NETEM set "$rtt" >/dev/null; fi
+    echo ">> cockroach, lease em $z, RTT $rtt ms, $n repetições"
+    correr cockroach "$rtt" "$n" "" "lease fixado em $z" | tail -2
+    l=$(lease_atual)
+    echo "   leaseholder no fim da série: $l"
+    [ "$l" = "region=$z " ] || echo "   ATENÇÃO: o leaseholder saiu de $z durante a série"
+  done
+  $NETEM off >/dev/null
+}
+
 captura() {
   n=${1:-5}
   verificar_redis
@@ -97,20 +136,27 @@ captura() {
 }
 
 resumo() {
-  # Só as linhas da Exp. 5.1 que não são da captura; mediana, p95 e máximo do atraso.
-  awk -F, '$3=="5.1" && $4 !~ /^captura/ && $11!="" {print $6, $7, $11, $9}' "$CSV" | sort -k1,1 -k2,2n -k3,3g | awk '
-    function flush() {
+  # Só as linhas da Exp. 5.1 que não são da captura; agrupa por base de dados, variante e RTT.
+  # Mediana, p95 e máximo do atraso; mediana da escrita.
+  awk -F, -v OFS='|' '$3=="5.1" && $4 !~ /^captura/ && $11!="" {
+      v = ($6 != "cockroach") ? "" : ($4 ~ /^lease fixado/) ? " (" $4 ")" : " (lease livre)"
+      print $6 v, $7, $11, $9 }' "$CSV" \
+  | sort -t'|' -k1,1 -k2,2n -k3,3g | awk -F'|' '
+    function med(a, n) { return (n % 2) ? a[(n + 1) / 2] : (a[n / 2] + a[n / 2 + 1]) / 2 }
+    function flush(   i, j, t) {
       if (n == 0) return
-      p50 = v[int((n + 1) / 2)]; p95 = v[int(0.95 * n + 0.999)]
-      printf "  %-9s RTT %3s ms  n=%-3d atraso mediana %8.3f  p95 %8.3f  máx %8.3f ms | escrita média %7.3f ms\n", b, r, n, p50, p95, v[n], w / n
+      for (i = 2; i <= n; i++) { t = w[i]; for (j = i - 1; j >= 1 && w[j] > t; j--) w[j + 1] = w[j]; w[j + 1] = t }
+      printf "  %-37s RTT %3s ms  n=%-3d atraso mediana %8.3f  p95 %8.3f  máx %8.3f | escrita mediana %8.3f ms\n", \
+        k, r, n, med(v, n), v[int(0.95 * n + 0.999)], v[n], med(w, n)
     }
-    { if ($1 != b || $2 != r) { flush(); b = $1; r = $2; n = 0; w = 0 } v[++n] = $3; w += $4 }
+    { if ($1 != k || $2 != r) { flush(); k = $1; r = $2; n = 0 } n++; v[n] = $3; w[n] = $4 }
     END { flush() }'
 }
 
 case "${1:-}" in
   medir)   medir "${2:-30}" ;;
+  lease)   medir_lease "${2:?zona-a ou zona-b}" "${3:-30}" ;;
   captura) captura "${2:-5}" ;;
   resumo)  echo "Exp. 5.1 — atraso de replicação (ms), de $CSV:"; resumo ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,14p' "$0"; exit 1 ;;
 esac
