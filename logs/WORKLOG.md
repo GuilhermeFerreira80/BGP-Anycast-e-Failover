@@ -1,6 +1,6 @@
-# Worklog — Diário de Trabalho do Grupo 07
+# Worklog — Histórico Comum do Grupo 04 (Fase 0)
 
-> **Regra:** Adicionar sempre uma nova entrada **no topo** (abaixo deste cabeçalho) antes de fazer `git commit`.
+> **Arquivado:** este ficheiro já não recebe entradas novas. Cada elemento regista o seu trabalho em `logs/<nome>/WORKLOG.md` (ver [`README.md`](README.md)).
 
 ## Formato de Entrada
 ```markdown

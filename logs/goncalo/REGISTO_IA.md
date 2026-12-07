@@ -1,0 +1,7 @@
+# Registo de Utilização de IA — Gonçalo Fresco
+
+> Enunciado, alínea 3g: tudo o que for escrito está sujeito a validação de autoria. Registar aqui todas as interações relevantes com ferramentas de IA.
+
+| Data | Ferramenta / Agente | Tarefa Assistida | Validação Humana Feita |
+|---|---|---|---|
+| 2026-12-07 | Claude Code (Claude Opus 5.5) | Proposta de divisão do trabalho em 3 camadas independentes, contrato de interfaces, reorganização de pastas/logs e esqueleto dos capítulos 3–6 | Plano e contrato a rever pelo aluno e a aprovar pelos colegas no Pull Request |

@@ -1,7 +1,9 @@
 # Scripts de Automação e Medição
 
-Guardar nesta pasta os *scripts* usados nas experiências:
-- Injeção de falhas e retirada controlada de prefixos
-- Medições automatizadas (`ping`, `mtr`, `iperf3`) e recolha de métricas para tabelas
-- Regras `tc netem` para emulação de latência
-- *Health check* aplicacional (`nginx` -> anúncio BGP)
+Cada camada tem a sua subpasta (só o responsável a edita):
+
+| Pasta | Responsável | Conteúdo |
+|---|---|---|
+| [`rede/`](rede/) | Guilherme | Injeção de falhas, `tc netem` nos *links* de trânsito, *health check* → retirada BGP, medições de convergência |
+| [`edge/`](edge/) | Rodrigo | Geração de pedidos HTTP, medições de cache HIT/MISS e *stickiness* |
+| [`app/`](app/) | Gonçalo | `tc netem` entre zonas, medições de latência de escrita/leitura e atraso de replicação |

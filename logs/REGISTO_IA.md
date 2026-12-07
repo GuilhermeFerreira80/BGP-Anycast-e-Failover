@@ -2,6 +2,8 @@
 
 > **Nota do Enunciado (Alínea 3g):** *"Mencione explicitamente, no primeiro capítulo (Introdução) do seu relatório, se e como usou a Inteligência Artificial no seu projeto. Tudo o que escrever está sujeito a validação de autoria."*
 
+> **Arquivado (histórico da Fase 0):** novas entradas vão para `logs/<nome>/REGISTO_IA.md`.
+
 Este ficheiro serve para registar **todas** as interações relevantes com agentes/ferramentas de IA ao longo do projeto, garantindo total transparência e validação técnica por parte dos alunos.
 
 | Data | Elemento | Ferramenta / Agente | Tarefa Assistida | Validação Humana Feita |

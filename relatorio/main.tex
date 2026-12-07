@@ -90,13 +90,25 @@
 \newpage
 \pagenumbering{arabic}
 
-% CAPÍTULO 1: Introdução (a preencher ao longo do projeto)
+% CAPÍTULO 1: Introdução (Rodrigo, Fase 4)
 \input{Inicio/abstract}
 
-% CAPÍTULO 2: Proposta
+% CAPÍTULO 2: Proposta (atualização: Rodrigo, Fase 4)
 \input{Capitulos/capitulo2}
 
-% CAPÍTULO FINAL: Conclusão (a preencher no final)
+% CAPÍTULO 3: Camada de Rede (Guilherme)
+\input{Capitulos/capitulo3}
+
+% CAPÍTULO 4: Camada CDN Edge (Rodrigo)
+\input{Capitulos/capitulo4}
+
+% CAPÍTULO 5: Camada de Aplicação e Estado Distribuído (Gonçalo)
+\input{Capitulos/capitulo5}
+
+% CAPÍTULO 6: Integração (uma secção por elemento)
+\input{Capitulos/capitulo6}
+
+% CAPÍTULO FINAL: Conclusão (Gonçalo, Fase 4)
 \input{Capitulos/conclusao}
 
 % --- REFERÊNCIAS ---
@@ -105,7 +117,8 @@
 \addcontentsline{toc}{chapter}{Refer\^{e}ncias bibliogr\'{a}ficas}
 \nocite{*}
 \bibliographystyle{IEEEtran}
-\bibliography{bibliografia}
+% Uma .bib por camada para evitar conflitos no Git (ver docs/PLANO_TRABALHO.md)
+\bibliography{bibliografia,bib/rede,bib/edge,bib/app}
 
 % --- ANEXOS ---
 \newpage
