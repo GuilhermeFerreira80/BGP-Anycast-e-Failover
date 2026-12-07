@@ -6,6 +6,13 @@
 ---
 
 ### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-2
+- **Objetivo:** App *stateful* (carrinho) em FastAPI com a API do contrato (4.1) e armazenamento do estado com dois *backends* intermutáveis (`STATE_BACKEND=redis|cockroach`).
+- **Ficheiros alterados:** `app/service/{main.py,stores.py,requirements.txt,Dockerfile,static/teste.txt}` (novos), `scripts/app/smoke_test.py` (novo), `app/README.md`, `scripts/app/README.md`.
+- **Validação / Resultado:** Imagem `grp04-app` construída. Teste com `redis:7.4` e `cockroachdb/cockroach:v24.3.5` (nó único, `--insecure`), 2 nós de app por *backend* (zonas A e B): `smoke_test.py` "TUDO OK" nos dois *backends* (endpoints, códigos, cabeçalhos `X-App-Node`/`X-Zone`/`Cache-Control`, cookie `SESSIONID`, sessão partilhada entre nós). Com a base de dados parada: `/health` → 503 e `/api/cart` → 503; com o CockroachDB reposto, `/health` volta a 200 sem reiniciar a app. Contentores de teste removidos. Redis com Sentinel ainda não testado (fica para GN1-3). Sem medições.
+- **Próximo passo:** GN1-3 — `docker compose` com as 2 zonas (IPs do contrato), 3 nós CockroachDB e Redis primário/réplica + 3 Sentinels.
+
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN1-1 (e preparação do ambiente)
 - **Objetivo:** Instalar o ambiente local (Python 3.12.10, WSL2, Docker Desktop: Engine 29.10.1, Compose v5.8.1) e estudar CAP/PACELC, replicação síncrona vs assíncrona, Raft, Galera e Redis para escolher a base de dados distribuída.
 - **Ficheiros alterados:** `app/ESCOLHA_BD.md` (novo: estudo, comparação, decisão e colocação dos nós), `relatorio/bib/app.bib` (13 referências `app:`), `app/README.md`.
