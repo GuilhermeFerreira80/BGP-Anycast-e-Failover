@@ -39,6 +39,38 @@ FastAPI + Uvicorn na porta `8000`. Ficheiros:
 - Se a base de dados não responder, `/health` devolve `503` (é isto que faz o proxy do Rodrigo e o *health check* BGP do Guilherme retirarem a zona) e `/api/*` devolve `503` com `{"error":"state_backend_unavailable"}`.
 - O cabeçalho `Server-Timing: app;dur=<ms>` dá o tempo do pedido dentro da app (útil para separar o tempo da base de dados do tempo de rede nas medições).
 
+## Ambiente com as 2 zonas (GN1-3) — [`docker-compose.yml`](docker-compose.yml)
+
+```text
+        Zona A  172.16.1.0/24                      Zona B  172.16.2.0/24
+  app-a1 .21   app-a2 .22                      app-b1 .21   app-b2 .22
+  db-a1  .31 (CockroachDB)                     db-b1  .31   db-b2  .32 (CockroachDB)
+  redis-a1 .35 (primário)                      redis-b1 .35 (réplica)
+  sentinel-a1 .36                              sentinel-b1 .36   sentinel-b2 .37
+              \                                 /
+               .1 ───────── wan (router) ───── .1      <- tc netem aqui (GN1-4)
+```
+
+- O router `wan` tem os IPs dos Edge Routers do contrato (`172.16.1.1` / `172.16.2.1`); todo o tráfego entre zonas passa por ele. Na integração (Fase 3) é substituído pelos `frr-edge-a/b` do Guilherme.
+- O *gateway* das redes Docker passa para `.254` para libertar o `.1`.
+- As rotas entre zonas são adicionadas pelo script dentro de cada contentor (via contentor auxiliar), para não alterar as imagens do Redis/CockroachDB. **Depois de reiniciar um contentor, correr `zonas.sh rotas`.**
+- Maioria na Zona B (CockroachDB 2 de 3 nós, Sentinel 2 de 3): ver [`ESCOLHA_BD.md`](ESCOLHA_BD.md), secção 5.
+
+```sh
+sh scripts/app/zonas.sh up                      # backend cockroach (omissão)
+STATE_BACKEND=redis sh scripts/app/zonas.sh up  # backend redis
+sh scripts/app/zonas.sh estado                  # nós CockroachDB, papéis Redis, primário do Sentinel
+sh scripts/app/zonas.sh rotas                   # repor rotas após reiniciar contentores
+sh scripts/app/zonas.sh down                    # apagar tudo
+python scripts/app/smoke_test.py http://localhost:8011 http://localhost:8012 http://localhost:8021 http://localhost:8022
+```
+
+| Acesso a partir do PC | Endereço |
+|---|---|
+| Apps Zona A | `http://localhost:8011`, `http://localhost:8012` |
+| Apps Zona B | `http://localhost:8021`, `http://localhost:8022` |
+| Consola CockroachDB | `http://localhost:8080` |
+
 ### Testar só a app (sem compose)
 ```powershell
 docker build -t grp04-app ./app/service

@@ -1,0 +1,6 @@
+# Router "WAN" entre a Zona A e a Zona B (só para o desenvolvimento isolado da Camada 3).
+# Tem 172.16.1.1 e 172.16.2.1, os mesmos IPs que os Edge Routers (frr-edge-a/b) terão na
+# integração. Todo o tráfego entre zonas passa por aqui, e é aqui que se aplica o tc netem (GN1-4).
+FROM alpine:3.20
+RUN apk add --no-cache iproute2 iputils
+CMD ["sleep", "infinity"]

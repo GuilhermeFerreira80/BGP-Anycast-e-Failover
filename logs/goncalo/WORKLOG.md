@@ -6,6 +6,13 @@
 ---
 
 ### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-3
+- **Objetivo:** Ambiente `docker compose` com as 2 zonas nos IPs do contrato: 4 nós de app, CockroachDB com 3 nós (maioria na Zona B), Redis primário (A) + réplica (B) + 3 Sentinels (quórum 2), e um router `wan` em `172.16.1.1`/`172.16.2.1` por onde passa todo o tráfego entre zonas (ponto onde o GN1-4 aplica o `netem`).
+- **Ficheiros alterados:** `app/docker-compose.yml`, `app/wan/Dockerfile`, `scripts/app/zonas.sh`, `scripts/app/.gitattributes` (novos); `app/README.md`, `scripts/app/README.md`.
+- **Validação / Resultado:** `zonas.sh up` arranca 13 contentores; `traceroute` de `app-a1` para `db-b1` passa por `172.16.1.1`; CockroachDB com 3 nós vivos (`region=zona-a` / `zona-b`); Sentinel com `num-other-sentinels 2`, `quorum 2`. `smoke_test.py` nos 4 nós: "TUDO OK" com `cockroach` e com `redis`. Teste funcional de *failover* Redis: `docker stop redis-a1` → o Sentinel promoveu `redis-b1` (`172.16.2.35`) e a app aceitou escritas (`HTTP 201`) sem reiniciar; ao voltar, `redis-a1` regressou como réplica (após `zonas.sh rotas`). Teste funcional, não é medição (tempos não registados).
+- **Próximo passo:** GN1-4 — script `tc netem` no router `wan` (0 / 30 / 60 / 100 ms) e verificação do RTT entre zonas.
+
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN1-2
 - **Objetivo:** App *stateful* (carrinho) em FastAPI com a API do contrato (4.1) e armazenamento do estado com dois *backends* intermutáveis (`STATE_BACKEND=redis|cockroach`).
 - **Ficheiros alterados:** `app/service/{main.py,stores.py,requirements.txt,Dockerfile,static/teste.txt}` (novos), `scripts/app/smoke_test.py` (novo), `app/README.md`, `scripts/app/README.md`.
