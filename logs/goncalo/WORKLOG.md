@@ -5,6 +5,17 @@
 
 ---
 
+### 2026-12-07 17:50 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-1 (Exp. 5.1)
+- **Objetivo:** Medir o atraso entre a confirmação de uma escrita na Zona A (`POST` em `app-a1`) e a primeira leitura na Zona B (`GET` em `app-b1`) que a vê, para Redis (B lê da réplica local `redis-b1`) e CockroachDB, com RTT inter-zona 0/30/60/100 ms, 30 repetições cada. Cliente num contentor ligado às duas zonas (`172.16.1.100` + `172.16.2.100`): só a replicação atravessa a WAN; mesmo relógio para escrita e leitura.
+- **Ficheiros alterados:** `scripts/app/exp51.sh`, `scripts/app/exp51_cliente.py` (novos); `app/wan/Dockerfile` (+ `tshark`/`dumpcap`); `scripts/app/README.md`; `logs/goncalo/MEDICOES.csv` (+240 linhas de medição + 5 da captura); `capturas/DD-2627-Proj-Grp04-Cap05-01.pcapng` (novo).
+- **Validação / Resultado (mediana do atraso; escrita média):**
+  - Redis: RTT 0 → 1,408 ms; 30 → 15,169; 60 → 30,229; 100 → 50,251 ms. Escrita ~2,2–2,4 ms em todos os RTT. O atraso acompanha metade do RTT (tempo de ida da replicação assíncrona); a escrita não depende do RTT.
+  - CockroachDB: a leitura na Zona B viu o item **sempre à 1.ª leitura** (120/120). RTT 0/30/60: "atraso" (= duração da leitura) 2,8–3,2 ms, escrita 11,4 / 130,9 / 251,7 ms (o custo do consenso fica na escrita).
+  - CockroachDB, RTT 100: **mudança de regime a meio da série.** Reps 1–6: escrita ~409–422 ms, leitura B ~3 ms; reps 8–30: escrita ~209–215 ms, leitura B ~103–105 ms (rep 7 transitória: 511,6 / 104,0; rep 18: leitura 271,9 ms). Verificado após a série com `SHOW RANGES ... WITH DETAILS`: o *leaseholder* do range de `cart_items`/`sessions` está em `region=zona-a` (réplicas: 2 em B, 1 em A). Interpretação (a confirmar): o CockroachDB moveu o *lease* para a zona de onde vinham as escritas. A mediana desta combinação mistura os dois regimes e não deve ser usada sozinha.
+  - Captura `Cap05-01`: Redis, RTT 60 ms, 5 repetições (atraso 29,8–30,7 ms), 1746 pacotes, 5,49 s, nas duas *bridges* (portas 8000 e 6379). Os pacotes que atravessam o router aparecem nas duas interfaces, por isso o Wireshark marca "retransmissões espúrias" que não são reais.
+- **Próximo passo:** Decidir com o Gonçalo se se fixa o *leaseholder* (`lease_preferences`) e se repete o CockroachDB com o *lease* controlado (em B e em A) como variantes; depois GN2-2 (Exp. 5.2).
+
 ### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN1-5 + decisão sobre o GN1-4
 - **Objetivo:** (1) Decisão do Gonçalo: os níveis 0 / 30 / 60 / 100 ms do plano são o **RTT** entre zonas. (2) GN1-5: testar a app diretamente nos nós (`:8000`, IPs do contrato), sem proxy nem BGP.
