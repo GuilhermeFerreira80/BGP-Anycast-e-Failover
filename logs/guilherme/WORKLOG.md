@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-07 20:56 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** GF2-5 (Capítulo 3 completo — Fase 2 concluída!)
+- **Objetivo:** Redigir o Capítulo 3 completo (`relatorio/Capitulos/capitulo3.tex`): contextualização histórica/tecnológica, descrição aprofundada (BGP-4, Anycast, BFD, `tc netem` e detalhe real de AD/`import-check` no FRR), guião laboratorial com diagrama TikZ da topologia multi-router e tabela de endereçamento, e secção de resultados/discussão baseada integralmente em `logs/guilherme/MEDICOES.csv` e nas 4 capturas `\captura{03}{01..04}`.
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo3.tex`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Validado automaticamente: `0` ocorrências de `\textbf`/`\bfseries` no corpo do texto; todas as 8 chaves `rede:*` existem em `relatorio/bib/rede.bib`; todas as 4 capturas `DD-2627-Proj-Grp04-Cap03-01..04.pcapng` existem em `capturas/`. Compilação final a confirmar no Overleaf.
+- **Próximo passo:** Fases 1 e 2 da Camada 1 100% concluídas! Aguardar o fecho da Fase 2 dos colegas para avançar para a **Fase 3 (Integração, `I3-1` a `I3-5`)**.
+
 ### 2026-12-07 20:50 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** GF2-1, GF2-2, GF2-3, GF2-4 (Experiências oficiais 3.1 a 3.4 concluídas)
 - **Objetivo:** Executar todas as experiências oficiais da Camada 1 com scripts reprodutíveis, gravar as 4 capturas Wireshark (`DD-2627-Proj-Grp04-Cap03-01..04.pcapng`) e registar todas as medições reais em `logs/guilherme/MEDICOES.csv`.

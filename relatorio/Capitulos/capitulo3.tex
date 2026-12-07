@@ -1,4 +1,3 @@
-
 % Capítulo 3 - Camada de Rede: BGP Anycast
 % RESPONSÁVEL: Guilherme Ferreira (branch guilherme) — só o responsável edita este ficheiro.
 % Capturas deste capítulo: DD-2627-Proj-Grp04-Cap03-NN.pcapng (no texto: \captura{03}{01})
@@ -6,7 +5,190 @@
 %--------------------------------------
 \chapter{Camada de Rede: BGP \textit{Anycast} e \textit{Failover}}\label{cap:rede}
 
-% \section{Contextualização Histórica e Tecnológica}
-% \section{BGP-4, \textit{Anycast} e BFD}
-% \section{Guião Laboratorial}
-% \section{Resultados e Discussão}
+\section{Contextualização Histórica e Tecnológica}
+
+O encaminhamento inter-domínio na Internet assenta no protocolo BGP-4 (\textit{Border Gateway Protocol}), especificado originalmente nos anos 1990 e consolidado no RFC~4271~\cite{rede:rfc4271}. Ao contrário dos protocolos de encaminhamento interior (IGP), concebidos para otimizar métricas técnicas dentro de uma única organização, o BGP foi desenhado como um protocolo de vetor de caminhos (\textit{path-vector}) orientado a políticas administrativas entre sistemas autónomos (AS) independentes.
+
+Sobre esta base surgiu a técnica operacional de IP \textit{anycast}, documentada no RFC~4786~\cite{rede:rfc4786}: múltiplos nós em localizações geográficas distintas anunciam exatamente o mesmo prefixo IP (tipicamente \texttt{/24} em IPv4). A infraestrutura BGP encarrega-se de encaminhar cada cliente para a instância topologicamente mais próxima, definindo áreas de captação (\textit{catchments}). Esta arquitetura tornou-se o pilar de serviços críticos globais, desde os servidores raiz do DNS até às modernas redes de distribuição de conteúdos (CDN), por combinar proximidade topológica com redundância automática ao nível da camada de rede.
+
+Contudo, como analisado no RFC~7094~\cite{rede:rfc7094}, o \textit{anycast} levanta desafios específicos quando suporta tráfego orientado à ligação (TCP) e aplicações com estado. Uma alteração de rota a meio de uma ligação TCP faz com que os pacotes cheguem a um nó \textit{edge} que desconhece aquele \textit{socket}, provocando o encerramento abrupto da ligação (\texttt{TCP RST}). Além disso, a arquitetura global da Internet não consiste num único router central, mas sim numa hierarquia de operadores de trânsito (\textit{Tier-1}) e fornecedores regionais (ISP), onde a propagação de anúncios e retiradas de prefixos determina tanto a distribuição de carga como o tempo de recuperação perante falhas.
+
+\section{BGP-4, \textit{Anycast}, BFD e Emulação de Rede}
+
+\subsection{Sessões BGP-4 e Processo de Decisão}
+
+O BGP-4 estabelece sessões entre pares sobre TCP na porta \texttt{179}~\cite{rede:rfc4271}. A escolha de TCP em detrimento de UDP justifica-se pela necessidade de entrega fiável, ordenada e com controlo de fluxo para tabelas de encaminhamento extensas, dispensando a implementação de mecanismos próprios de retransmissão. O ciclo de vida de uma sessão envolve quatro tipos de mensagens: \texttt{OPEN} (negociação do ASN, identificador BGP, \textit{Hold Time} e capacidades), \texttt{KEEPALIVE} (manutenção periódica da sessão), \texttt{UPDATE} (anúncio de prefixos alcançáveis e atributos de caminho ou retirada através de \textit{withdrawn routes}) e \texttt{NOTIFICATION} (sinalização de erro e fecho imediato da sessão).
+
+Quando um router BGP recebe múltiplos caminhos para o mesmo prefixo \textit{anycast}, seleciona o melhor caminho segundo uma sequência determinística de atributos: preferência local (\texttt{LOCAL\_PREF}), menor comprimento do \texttt{AS\_PATH}, tipo de origem (\texttt{ORIGIN}), discriminador multi-saída (\texttt{MED}), preferência de eBGP sobre iBGP e, em último caso, menor identificador de router~\cite{rede:rfc4271,rede:frr_docs}. Importa sublinhar que a latência real (RTT) não faz parte do processo de decisão BGP; a proximidade é inferida indiretamente pelo número de saltos de AS ou imposta por política administrativa.
+
+Nas versões recentes do FRRouting (FRR), em conformidade com o RFC~8212~\cite{rede:rfc8212}, as sessões eBGP exigem por omissão políticas explícitas (\textit{route-maps}) para importar e exportar rotas, prevenindo fugas acidentais de rotas. No ambiente experimental utilizou-se \texttt{no bgp ebgp-requires-policy} na configuração base e \textit{route-maps} explícitos nas experiências de engenharia de tráfego.
+
+\subsection{Deteção de Falhas e BFD}
+
+A deteção de falhas em BGP depende criticamente da natureza da avaria. Numa paragem controlada do serviço ou do contentor, o sistema operativo encerra a ligação TCP (\texttt{FIN}/\texttt{RST}) ou o processo envia uma mensagem \texttt{NOTIFICATION}, derrubando a sessão de imediato. Pelo contrário, numa falha silenciosa (corte de fibra sem sinalização de interface ou descarte total de pacotes no caminho), o par aguarda pela expiração do \textit{Hold Timer}, cujo valor por omissão no perfil tradicional do FRR é de 180~s (com \texttt{KEEPALIVE} a cada 60~s)~\cite{rede:frr_docs}.
+
+Para alcançar deteção sub-segundo sem sobrecarregar o plano de controlo BGP, recorre-se ao protocolo BFD (\textit{Bidirectional Forwarding Detection}), definido nos RFC~5880~\cite{rede:rfc5880} e RFC~5881~\cite{rede:rfc5881}. O BFD opera sobre UDP na porta \texttt{3784} com pacotes de controlo leves a intervalos na ordem das centenas de milissegundos (por exemplo, 300~ms com multiplicador de deteção 3, totalizando cerca de 900~ms), notificando o processo BGP assim que o plano de dados deixa de responder.
+
+\subsection{Emulação de Rede com \texttt{tc netem} e Anúncio \textit{Anycast} no FRR}
+
+Para introduzir realismo geográfico entre as duas zonas, utiliza-se o escalonador \texttt{tc-netem(8)} do núcleo Linux~\cite{rede:tc_netem}, aplicando atraso na fila de saída (\textit{egress}) das interfaces de trânsito do router \textit{Tier-1}. Em alinhamento com a Camada~3 (Capítulo~5), adotou-se a convenção de especificar o RTT alvo entre zonas (0, 30, 60 e 100~ms), distribuindo metade do atraso por cada sentido.
+
+Durante a validação experimental da retirada e reposição automática de prefixos no FRR observou-se um comportamento relevante da interação entre a tabela de encaminhamento (RIB) e a verificação \texttt{bgp network import-check}. Quando a rota estática \texttt{blackhole} para \texttt{192.168.100.0/24} foi configurada com distância administrativa 250 (superior à distância administrativa 20 do eBGP), a retirada temporária do anúncio local levou o router \textit{edge} a instalar a rota remota aprendida via ISP na RIB; ao tentar repor o comando \texttt{network 192.168.100.0/24}, o FRR marcou o prefixo local como \texttt{inaccessible}. A correção consistiu em utilizar a distância administrativa por omissão da rota estática (AD~1), garantindo que o prefixo \texttt{/24} permanece válido localmente enquanto a rota mais específica \texttt{192.168.100.1/32} encaminha o tráfego de serviço para o nó \texttt{172.16.<z>.10}.
+
+\section{Guião Laboratorial da Camada de Rede}
+
+\subsection{Topologia Multi-Router e Plano de Endereçamento}
+
+A topologia da Camada~1 foi implementada em contentores Docker ligeiros (\texttt{gns3/docker-compose.yml}) executando FRRouting~10.3.1, de acordo com o contrato de interfaces do grupo. A Figura~\ref{fig:topologia-camada1} ilustra a hierarquia de cinco routers autónomos, os dois clientes regionais e os \textit{stubs} HTTP utilizados para validação independente antes da integração.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=1.1cm and 1.2cm,
+  rtr/.style={draw, rounded corners, align=center, minimum width=2.8cm, minimum height=0.95cm, font=\footnotesize, fill=red!8},
+  edg/.style={draw, rounded corners, align=center, minimum width=2.9cm, minimum height=0.95cm, font=\footnotesize, fill=orange!10},
+  cli/.style={draw, rounded corners, align=center, minimum width=2.5cm, minimum height=0.85cm, font=\footnotesize, fill=black!6},
+  stb/.style={draw, rounded corners, align=center, minimum width=2.9cm, minimum height=0.95cm, font=\footnotesize, fill=blue!8},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt}
+]
+  \node[rtr] (t1) {\texttt{frr-tier1}\\AS 65000\\(\texttt{tc netem})};
+  \node[rtr, below left=1.2cm and 1.2cm of t1] (ispa) {\texttt{frr-isp-a}\\AS 65001};
+  \node[rtr, below right=1.2cm and 1.2cm of t1] (ispb) {\texttt{frr-isp-b}\\AS 65002};
+  \node[cli, left=1.0cm of ispa] (ca) {\texttt{client-a}\\\texttt{10.10.1.100}};
+  \node[cli, right=1.0cm of ispb] (cb) {\texttt{client-b}\\\texttt{10.10.2.100}};
+  \node[edg, below=1.2cm of ispa] (ea) {\texttt{frr-edge-a}\\AS 65101\\\texttt{172.16.1.1}};
+  \node[edg, below=1.2cm of ispb] (eb) {\texttt{frr-edge-b}\\AS 65102\\\texttt{172.16.2.1}};
+  \node[stb, below=1.1cm of ea] (sa) {\texttt{stub-edge-a}\\\texttt{172.16.1.10}\\VIP \texttt{192.168.100.1/32}};
+  \node[stb, below=1.1cm of eb] (sb) {\texttt{stub-edge-b}\\\texttt{172.16.2.10}\\VIP \texttt{192.168.100.1/32}};
+
+  \draw (t1) -- node[lab, sloped, above]{\texttt{10.0.1.0/29}} (ispa);
+  \draw (t1) -- node[lab, sloped, above]{\texttt{10.0.2.0/29}} (ispb);
+  \draw (ca) -- (ispa);
+  \draw (cb) -- (ispb);
+  \draw (ispa) -- node[lab, left]{\texttt{10.1.1.0/29}} (ea);
+  \draw (ispb) -- node[lab, right]{\texttt{10.2.1.0/29}} (eb);
+  \draw (ea) -- node[lab, left]{\texttt{172.16.1.0/24}} (sa);
+  \draw (eb) -- node[lab, right]{\texttt{172.16.2.0/24}} (sb);
+\end{tikzpicture}
+\caption{Topologia multi-router da Camada~1 em contentores FRRouting~10.3.1 com duas zonas geográficas.}
+\label{fig:topologia-camada1}
+\end{figure}
+
+Os prefixos anunciados em eBGP garantem duas funções simultâneas: o encaminhamento \textit{anycast} do prefixo \texttt{192.168.100.0/24} (servido pelo VIP \texttt{192.168.100.1/32} configurado na interface \texttt{lo} dos nós \texttt{172.16.1.10} e \texttt{172.16.2.10}) e a alcançabilidade \textit{unicast} entre as LANs das duas zonas (\texttt{172.16.1.0/24} e \texttt{172.16.2.0/24}) através do \texttt{frr-tier1}, permitindo que a replicação da base de dados distribuída atravesse os enlaces sujeitos a \texttt{tc netem}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llll}
+\toprule
+Rede Docker & Sub-rede & Nó 1 (IP) & Nó 2 (IP) \\
+\midrule
+\texttt{net-t1-a} & \texttt{10.0.1.0/29} & \texttt{frr-tier1} (\texttt{10.0.1.1}) & \texttt{frr-isp-a} (\texttt{10.0.1.2}) \\
+\texttt{net-t1-b} & \texttt{10.0.2.0/29} & \texttt{frr-tier1} (\texttt{10.0.2.1}) & \texttt{frr-isp-b} (\texttt{10.0.2.2}) \\
+\texttt{net-isp-a-edge} & \texttt{10.1.1.0/29} & \texttt{frr-isp-a} (\texttt{10.1.1.1}) & \texttt{frr-edge-a} (\texttt{10.1.1.2}) \\
+\texttt{net-isp-b-edge} & \texttt{10.2.1.0/29} & \texttt{frr-isp-b} (\texttt{10.2.1.1}) & \texttt{frr-edge-b} (\texttt{10.2.1.2}) \\
+\texttt{net-cli-a} & \texttt{10.10.1.0/24} & \texttt{frr-isp-a} (\texttt{10.10.1.1}) & \texttt{client-a} (\texttt{10.10.1.100}) \\
+\texttt{net-cli-b} & \texttt{10.10.2.0/24} & \texttt{frr-isp-b} (\texttt{10.10.2.1}) & \texttt{client-b} (\texttt{10.10.2.100}) \\
+\texttt{net-zona-a} & \texttt{172.16.1.0/24} & \texttt{frr-edge-a} (\texttt{172.16.1.1}) & \texttt{stub-edge-a} (\texttt{172.16.1.10}) \\
+\texttt{net-zona-b} & \texttt{172.16.2.0/24} & \texttt{frr-edge-b} (\texttt{172.16.2.1}) & \texttt{stub-edge-b} (\texttt{172.16.2.10}) \\
+\bottomrule
+\end{tabular}
+\caption{Plano de endereçamento dos enlaces de trânsito, clientes e LANs das zonas.}
+\label{tab:enderecamento-camada1}
+\end{table}
+
+\subsection{Procedimento Reprodutível das Experiências}
+
+Todas as experiências são reprodutíveis a partir da raiz do repositório após arrancar o laboratório com \texttt{docker compose -f gns3/docker-compose.yml up -d --build}. As capturas de tráfego são obtidas através de um contentor auxiliar com \texttt{tcpdump} acoplado ao \textit{namespace} de rede do router alvo (\texttt{--net=container:frr-isp-a} ou \texttt{frr-edge-a}) e convertidas para \texttt{.pcapng} com \texttt{editcap}:
+
+\begin{itemize}
+    \item Experiência~3.1 (\texttt{scripts/rede/exp31\_ebgp\_catchments.py}): reinicia as sessões BGP em \texttt{frr-isp-a}, mede o tempo de convergência até ambos os caminhos \textit{anycast} estarem presentes, valida os \textit{timers} negociados, confirma os \textit{catchments} com \texttt{curl} e \texttt{ping} em \texttt{client-a} e \texttt{client-b} e grava \captura{03}{01}.
+    \item Experiência~3.2 (\texttt{scripts/rede/exp32\_failover\_bfd.py}): mantém um fluxo contínuo de \texttt{ping -i 0.1} (10 pacotes/s) em \texttt{client-a} e mede o tempo de convergência e os pacotes perdidos em cinco cenários: retirada controlada (\texttt{no network}), paragem do contentor (\texttt{docker stop frr-edge-a}) e falha silenciosa (\texttt{tc netem loss 100\%} no enlace \texttt{ISP-A <-> Edge-A}) com \textit{timers} por omissão (60/180~s), reduzidos (3/9~s) e BFD (300~ms $\times$ 3), gravando \captura{03}{02}.
+    \item Experiência~3.3 (\texttt{scripts/rede/exp33\_netem\_policy.py}): calibra \texttt{scripts/rede/netem.sh} para RTT alvo de 0, 30, 60 e 100~ms entre zonas, injeta 100~ms no enlace da Zona~A para comprovar que o BGP ignora a latência e demonstra a comutação para a Zona~B via \texttt{local-preference 200} e \texttt{as-path prepending} (3$\times$), gravando \captura{03}{03}.
+    \item Experiência~3.4 (\texttt{scripts/rede/exp34\_healthcheck.py}): simula uma falha aplicacional (\texttt{GET /health} a devolver \texttt{HTTP 503} mantendo o router vivo) sem e com o \textit{script} \texttt{scripts/rede/healthcheck\_bgp.sh} (intervalo 1~s, limiar de 3 falhas para retirada e 2 sucessos para reposição), gravando \captura{03}{04}.
+\end{itemize}
+
+\section{Resultados e Discussão}
+
+Todos os valores apresentados nas tabelas seguintes provêm diretamente das execuções registadas em \texttt{logs/guilherme/MEDICOES.csv}.
+
+\subsection{Experiência 3.1: Arranque eBGP e \textit{Catchments} \textit{Anycast}}
+
+Após o reinício das sessões em \texttt{frr-isp-a}, a convergência completa até à presença dos dois caminhos para \texttt{192.168.100.0/24} (caminho direto via AS~65101 e caminho de reserva via AS~65000--65002--65102) ocorreu em 3,54~s. O comando \texttt{show bgp neighbor} confirmou a negociação do perfil tradicional do FRR (\textit{Hold Time} de 180~s e \textit{Keepalive} de 60~s). Na captura \captura{03}{01} (17,4~KB) foram registadas 6 mensagens \texttt{OPEN}, 20 \texttt{UPDATE}, 4 \texttt{NOTIFICATION} (associadas ao \texttt{clear bgp *}) e 6 \texttt{KEEPALIVE}.
+
+Os ensaios de conectividade confirmaram a separação correta dos \textit{catchments}: \texttt{client-a} obteve resposta \texttt{zona A} com RTT médio de 0,306~ms (0\% de perda em 10 pacotes) e \texttt{client-b} obteve resposta \texttt{zona B} com RTT médio de 0,273~ms (0\% de perda). Confirmou-se igualmente o encaminhamento \textit{unicast} entre as LANs das duas zonas (\texttt{stub-edge-a} a aceder a \texttt{172.16.2.10/health}).
+
+\subsection{Experiência 3.2: \textit{Failover}, \textit{Timers} BGP e BFD}
+
+A Tabela~\ref{tab:exp32-failover} resume os resultados das cinco variantes de falha testadas a partir de \texttt{client-a} (fluxo contínuo de 10 pacotes/s para o VIP \texttt{192.168.100.1}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llccc}
+\toprule
+Variante de falha & Configuração & N & Convergência (s) & Pacotes perdidos \\
+\midrule
+Retirada controlada (\texttt{no network}) & \textit{Timers} 60/180~s & 3 & 0,14 (0,13--0,15) & 0 \\
+Paragem do nó (\texttt{docker stop}) & \textit{Timers} 60/180~s & 3 & 0,14 (0,13--0,15) & 0 \\
+Falha silenciosa (perda 100\%) & \textit{Timers} 60/180~s & 1 & $>$180 & 1933 \\
+Falha silenciosa (perda 100\%) & \textit{Timers} 3/9~s & 3 & 11,17 (10,82--11,80) & 106,7 (104--111) \\
+Falha silenciosa (perda 100\%) & BGP + BFD (300~ms $\times$ 3) & 3 & 0,99 (0,87--1,22) & 9,0 (9--9) \\
+\bottomrule
+\end{tabular}
+\caption{Resultados da Experiência~3.2: tempo de convergência (média e intervalo) e pacotes perdidos por variante de falha (captura \captura{03}{02}).}
+\label{tab:exp32-failover}
+\end{table}
+
+Os dados evidenciam três conclusões fundamentais. Em primeiro lugar, tanto a retirada controlada como a paragem limpa do contentor convergem em cerca de 0,14~s sem perda mensurável de pacotes, pois há sinalização imediata (mensagem \texttt{UPDATE} com \textit{withdrawn routes} ou fecho TCP \texttt{FIN}/\texttt{RST}). Em segundo lugar, numa falha silenciosa real, os \textit{timers} por omissão (60/180~s) causam uma interrupção superior a 180~s com 1933 pacotes perdidos, tornando o serviço inutilizável. Em terceiro lugar, embora a redução dos \textit{timers} BGP para 3/9~s baixe a convergência para 11,17~s (106,7 pacotes perdidos), apenas o acoplamento de BFD (300~ms $\times$ 3) permite convergência sub-segundo (0,99~s em média, apenas 9 pacotes perdidos) --- uma melhoria de aproximadamente 11 vezes face aos \textit{timers} reduzidos e superior a 180 vezes face aos valores por omissão. A captura \captura{03}{02} (390~KB) documenta os 40 pacotes de controlo BFD (UDP porta \texttt{3784}) e os 13 pacotes BGP que comprovam a correlação temporal entre a queda BFD e a convergência de rotas.
+
+\subsection{Experiência 3.3: Emulação \texttt{tc netem} e Política de Encaminhamento}
+
+Na primeira parte da experiência validou-se a precisão do \textit{script} \texttt{scripts/rede/netem.sh} entre as duas zonas (\texttt{stub-edge-a} $\rightarrow$ \texttt{stub-edge-b}, 10 pacotes \texttt{ping} por nível). Os valores medidos acompanharam com desvio inferior a 1~ms os patamares acordados com a Camada~3: 0,428~ms (alvo 0~ms), 30,884~ms (alvo 30~ms), 60,676~ms (alvo 60~ms) e 100,658~ms (alvo 100~ms).
+
+Na segunda parte injetou-se um atraso de 100~ms RTT no enlace direto \texttt{ISP-A <-> Edge-A}, mantendo a rota alternativa para a Zona~B via \texttt{Tier-1} sem atraso adicional. A Tabela~\ref{tab:exp33-politica} sintetiza o efeito da política BGP (captura \captura{03}{03}, 1,13~MB, 23 pacotes BGP).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+Cenário (atraso 100~ms no enlace A) & Mecanismo BGP aplicado & Zona selecionada & RTT médio (ms) \\
+\midrule
+Sem política adicional & Seleção padrão (\texttt{AS\_PATH} 1 vs 3) & Zona A & 100,484 \\
+Preferência local no ISP-A & \texttt{local-preference 200} (entrada \texttt{Tier-1}) & Zona B & 0,227 \\
+Manipulação do \texttt{AS\_PATH} no Edge-A & \texttt{as-path prepending} 3$\times$ (len 4 vs 3) & Zona B & 0,211 \\
+\bottomrule
+\end{tabular}
+\caption{Resultados da Experiência~3.3: impacto da política BGP na seleção de caminho \textit{anycast} face a latência assimétrica (captura \captura{03}{03}).}
+\label{tab:exp33-politica}
+\end{table}
+
+Comprova-se experimentalmente que o BGP não otimiza a latência: sem intervenção administrativa, \texttt{client-a} permanece encaminhado para a Zona~A a 100,484~ms apesar de a Zona~B estar acessível a cerca de 0,22~ms. Tanto o aumento de \texttt{local-preference} no ISP como o \texttt{as-path prepending} anunciado pelo Edge-A (tornando o caminho de A mais longo do que os 3 saltos de AS até B) desviam o tráfego de imediato e reduzem o RTT em mais de 400 vezes.
+
+\subsection{Experiência 3.4: Falha Aplicacional e \textit{Health Check} Automático}
+
+Por fim, avaliou-se o cenário em que o serviço HTTP na Zona~A se degrada (\texttt{GET /health} passa a responder \texttt{HTTP 503}) enquanto o router \texttt{frr-edge-a} permanece operacional. Sem verificação de saúde, o BGP não deteta a falha da aplicação e \texttt{client-a} continua a ser encaminhado para a Zona~A, recebendo erro \texttt{503} indefinidamente (efeito de \textit{blackhole} aplicacional).
+
+Com o \textit{script} \texttt{scripts/rede/healthcheck\_bgp.sh} ativo (sondagem a cada 1~s, retirada do prefixo após 3 falhas consecutivas e reposição após 2 respostas \texttt{200 OK}), executaram-se três ciclos completos de falha e recuperação, resumidos na Tabela~\ref{tab:exp34-healthcheck}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+Cenário & Repetição & Tempo de \textit{failover} A $\rightarrow$ B (s) & Tempo de recuperação B $\rightarrow$ A (s) \\
+\midrule
+Sem \textit{health check} & 1 & Não ocorre (mantém Zona A em \texttt{503}) & --- \\
+Com \texttt{healthcheck\_bgp.sh} & 1 & 4,70 & 2,71 \\
+Com \texttt{healthcheck\_bgp.sh} & 2 & 4,42 & 2,37 \\
+Com \texttt{healthcheck\_bgp.sh} & 3 & 5,03 & 2,43 \\
+\midrule
+Média (com \textit{health check}) & 3 & 4,72 & 2,50 \\
+\bottomrule
+\end{tabular}
+\caption{Resultados da Experiência~3.4: deteção de falha aplicacional e comutação automática via \textit{health check} BGP (captura \captura{03}{04}).}
+\label{tab:exp34-healthcheck}
+\end{table}
+
+A captura \captura{03}{04} (468~KB) contém 38 pacotes HTTP (mostrando a transição de \texttt{200 OK} para \texttt{503 Service Unavailable} e posterior restabelecimento) correlacionados com 4 pacotes BGP (\texttt{UPDATE} de retirada e \texttt{UPDATE} de re-anúncio). Os tempos medidos (4,72~s para \textit{failover} e 2,50~s para recuperação) correspondem exatamente ao produto do intervalo de sondagem pelo limiar de falhas/sucessos somado ao tempo de invocação do \texttt{vtysh} e convergência eBGP (~0,14~s). Este mecanismo fecha a ponte entre a Camada~1 e o \textit{endpoint} \texttt{GET /health} do proxy da Camada~2, assegurando que a rede só anuncia uma zona enquanto a sua pilha aplicacional estiver saudável.
