@@ -5,6 +5,15 @@
 
 ---
 
+### 2026-12-07 17:20 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** RA2-1, RA2-2
+- **Objetivo:** Executar e registar as medições oficiais das Experiências 4.1 (Cache HIT vs MISS) e 4.2 (*Stickiness* por `SERVERID` e queda de backends) com capturas Wireshark (`tshark`) no padrão do Grupo 04.
+- **Ficheiros alterados:** `logs/rodrigo/MEDICOES.csv`, `capturas/DD-2627-Proj-Grp04-Cap04-01.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap04-02.pcapng`, `scripts/edge/captura_tshark.ps1`, `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:**
+  - **Exp. 4.1 (`/static/payload-100k.txt`, 5 repetições × 200 pedidos, concorrência 4):** `MISS` média `7,06 ms` / `550,9 req/s` / `200` pedidos por repetição nos backends (`100` em `app-a1` + `100` em `app-a2`, round-robin 50/50) vs `HIT` média `5,11 ms` (−27,5%) / `762,4 req/s` (+38,4%) / `0` pedidos nos backends (100% *offload*). Captura `Cap04-01.pcapng` recortada sem truncatura com `editcap -r` na janela de transição `MISS` → `HIT` (`4,89 MB`, 18 `MISS` + 30 `HIT` intactos) para cumprir o limite de ficheiros do GitHub.
+  - **Exp. 4.2 (`/api/whoami`, 3 repetições × 20 pedidos):** *stickiness* `60/60 (100,0%)` em `app-a2` (`8,65 ms`); failover `app-a2` → `app-a1` com `0` erros e atualização automática do `SERVERID`; queda total detetada com `GET /health` → `503` em `4,58 s` (média) e recuperação para `200` em `2,39 s`. Captura `Cap04-02.pcapng` (`0,26 MB`, 175 respostas `200` + 30 respostas `503`).
+- **Próximo passo:** Executar a Experiência 4.3 (IaaS: 2 VMs em regiões distintas, seguindo `edge/IAAS_GUIA.md`, e registar o RTT real em `logs/rodrigo/MEDICOES.csv`), redigir o Capítulo 4 (`relatorio/Capitulos/capitulo4.tex`) e adicionar referências em `relatorio/bib/edge.bib` (`RA2-3`, `RA2-4`).
+
 ### 2026-12-07 16:45 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** RA1-1 a RA1-7 (validação em Docker + preparação `tshark` e IaaS)
 - **Objetivo:** Validar em Docker Desktop todo o ambiente da Fase 1 (HAProxy 3.0 + *stubs* `app-a1`/`app-a2`), afinar `timeout connect 1s` e `option redispatch 1` após teste real de queda de backend, adicionar script auxiliar de captura Wireshark (`captura_tshark.ps1`) e criar o guia passo-a-passo para a experiência IaaS (`edge/IAAS_GUIA.md`).

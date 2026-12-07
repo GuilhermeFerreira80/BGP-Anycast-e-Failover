@@ -1,1 +1,20 @@
 data_hora,autor,exp,variante,repeticao_n,url,cache_status,latencia_ms,pedidos_por_s,taxa_hit_pct,no_app_servidor,ficheiro_captura,observacoes
+2026-12-07T17:07:41Z,Rodrigo Andrade,Exp4.1,MISS_c4_n200,1,/static/payload-100k.txt,MISS,8.047,484.01,0.00,app-a1+app-a2,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=23.385ms;erros=0;carga_backends=200({'app-a1': 100, 'app-a2': 100})"
+2026-12-07T17:07:41Z,Rodrigo Andrade,Exp4.1,HIT_c4_n200,1,/static/payload-100k.txt,HIT,5.392,717.68,100.00,cache-edge,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=11.608ms;erros=0;carga_backends=0({'app-a1': 0, 'app-a2': 0})"
+2026-12-07T17:07:42Z,Rodrigo Andrade,Exp4.1,MISS_c4_n200,2,/static/payload-100k.txt,MISS,7.429,518.59,0.00,app-a1+app-a2,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=22.442ms;erros=0;carga_backends=200({'app-a1': 100, 'app-a2': 100})"
+2026-12-07T17:07:42Z,Rodrigo Andrade,Exp4.1,HIT_c4_n200,2,/static/payload-100k.txt,HIT,4.545,824.12,100.00,cache-edge,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=12.315ms;erros=0;carga_backends=0({'app-a1': 0, 'app-a2': 0})"
+2026-12-07T17:07:42Z,Rodrigo Andrade,Exp4.1,MISS_c4_n200,3,/static/payload-100k.txt,MISS,6.205,623.23,0.00,app-a1+app-a2,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=10.353ms;erros=0;carga_backends=200({'app-a1': 100, 'app-a2': 100})"
+2026-12-07T17:07:43Z,Rodrigo Andrade,Exp4.1,HIT_c4_n200,3,/static/payload-100k.txt,HIT,5.816,668.29,100.00,cache-edge,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=13.625ms;erros=0;carga_backends=0({'app-a1': 0, 'app-a2': 0})"
+2026-12-07T17:07:43Z,Rodrigo Andrade,Exp4.1,MISS_c4_n200,4,/static/payload-100k.txt,MISS,6.824,555.77,0.00,app-a1+app-a2,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=13.309ms;erros=0;carga_backends=200({'app-a1': 100, 'app-a2': 100})"
+2026-12-07T17:07:43Z,Rodrigo Andrade,Exp4.1,HIT_c4_n200,4,/static/payload-100k.txt,HIT,5.298,735.35,100.00,cache-edge,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=19.210ms;erros=0;carga_backends=0({'app-a1': 0, 'app-a2': 0})"
+2026-12-07T17:07:44Z,Rodrigo Andrade,Exp4.1,MISS_c4_n200,5,/static/payload-100k.txt,MISS,6.784,572.89,0.00,app-a1+app-a2,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=15.833ms;erros=0;carga_backends=200({'app-a1': 100, 'app-a2': 100})"
+2026-12-07T17:07:44Z,Rodrigo Andrade,Exp4.1,HIT_c4_n200,5,/static/payload-100k.txt,HIT,4.507,866.26,100.00,cache-edge,DD-2627-Proj-Grp04-Cap04-01.pcapng,"p95=14.318ms;erros=0;carga_backends=0({'app-a1': 0, 'app-a2': 0})"
+2026-12-07T17:10:31Z,Rodrigo Andrade,Exp4.2,stickiness_estavel,1,/api/whoami,BYPASS,8.526,117.01,0.00,app-a2,DD-2627-Proj-Grp04-Cap04-02.pcapng,stickiness=20/20(100.0%);SERVERID=app-a2
+2026-12-07T17:10:33Z,Rodrigo Andrade,Exp4.2,failover_1_backend,1,/api/whoami,BYPASS,60.143,16.62,0.00,app-a1,DD-2627-Proj-Grp04-Cap04-02.pcapng,parou=app-a2;novo_SERVERID=app-a1;erros=0;ok=20/20
+2026-12-07T17:10:38Z,Rodrigo Andrade,Exp4.2,queda_total_health_503,1,/health,BYPASS,4839.1,0.00,0.00,none,DD-2627-Proj-Grp04-Cap04-02.pcapng,health_503=True;tempo_detecao_ms=4839.1
+2026-12-07T17:10:44Z,Rodrigo Andrade,Exp4.2,stickiness_estavel,2,/api/whoami,BYPASS,8.006,124.55,0.00,app-a2,DD-2627-Proj-Grp04-Cap04-02.pcapng,stickiness=20/20(100.0%);SERVERID=app-a2
+2026-12-07T17:10:45Z,Rodrigo Andrade,Exp4.2,failover_1_backend,2,/api/whoami,BYPASS,59.217,16.88,0.00,app-a1,DD-2627-Proj-Grp04-Cap04-02.pcapng,parou=app-a2;novo_SERVERID=app-a1;erros=0;ok=20/20
+2026-12-07T17:10:50Z,Rodrigo Andrade,Exp4.2,queda_total_health_503,2,/health,BYPASS,4364.0,0.00,0.00,none,DD-2627-Proj-Grp04-Cap04-02.pcapng,health_503=True;tempo_detecao_ms=4364.0
+2026-12-07T17:10:56Z,Rodrigo Andrade,Exp4.2,stickiness_estavel,3,/api/whoami,BYPASS,9.423,105.90,0.00,app-a2,DD-2627-Proj-Grp04-Cap04-02.pcapng,stickiness=20/20(100.0%);SERVERID=app-a2
+2026-12-07T17:10:57Z,Rodrigo Andrade,Exp4.2,failover_1_backend,3,/api/whoami,BYPASS,57.976,17.24,0.00,app-a1,DD-2627-Proj-Grp04-Cap04-02.pcapng,parou=app-a2;novo_SERVERID=app-a1;erros=0;ok=20/20
+2026-12-07T17:11:02Z,Rodrigo Andrade,Exp4.2,queda_total_health_503,3,/health,BYPASS,4541.2,0.00,0.00,none,DD-2627-Proj-Grp04-Cap04-02.pcapng,health_503=True;tempo_detecao_ms=4541.2

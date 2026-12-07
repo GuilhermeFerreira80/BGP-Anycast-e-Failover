@@ -77,10 +77,8 @@ if ($Inspect) {
         -e http.request.method `
         -e http.request.uri `
         -e http.response.code `
-        -e http.header.X-Edge-Node `
-        -e http.header.X-Cache-Status `
-        -e http.header.X-App-Node `
         -e http.set_cookie `
+        -e http.response.line `
         -E header=y -E separator="|"
     exit 0
 }
