@@ -4,3 +4,17 @@
 > Formato: ver [`../README.md`](../README.md).
 
 ---
+
+### 2026-12-07 16:45 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** RA1-1 a RA1-7 (validação em Docker + preparação `tshark` e IaaS)
+- **Objetivo:** Validar em Docker Desktop todo o ambiente da Fase 1 (HAProxy 3.0 + *stubs* `app-a1`/`app-a2`), afinar `timeout connect 1s` e `option redispatch 1` após teste real de queda de backend, adicionar script auxiliar de captura Wireshark (`captura_tshark.ps1`) e criar o guia passo-a-passo para a experiência IaaS (`edge/IAAS_GUIA.md`).
+- **Ficheiros alterados:** `edge/haproxy/haproxy.cfg`, `edge/stub/app.py`, `edge/IAAS_GUIA.md`, `edge/README.md`, `scripts/edge/captura_tshark.ps1`, `scripts/edge/exp42_stickiness_failover.py`, `scripts/edge/README.md`, `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:** Ambiente `edge/docker-compose.yml` validado ao vivo em Docker Desktop: `GET /health` devolve `200` com `X-Edge-Node: edge-a`; `/static/teste.txt` transita `MISS` → `HIT` (`age: 0`); `/api/whoami` devolve `Cache-Control: no-store`, `X-Cache-Status: BYPASS`, `X-Forwarded-For` e `Set-Cookie: SERVERID=...`. Ensaios `--dry-run`: Exp. 4.1 (`MISS` 10,87 ms / 329,2 req/s / 20 reqs nos backends vs `HIT` 3,58 ms / 994,5 req/s / 0 reqs nos backends) e Exp. 4.2 (10/10 *stickiness* em `app-a2`; failover para `app-a1` com 0 erros e novo `SERVERID=app-a1`; queda total detetada com `/health` → `503` em 4,47 s e recuperação em 2,58 s). `captura_tshark.ps1 -ListInterfaces` validado com `tshark 4.6.7` / Npcap Loopback (interface 16).
+- **Próximo passo:** Executar as medições oficiais da Fase 2 (Exp. 4.1 e Exp. 4.2 com gravação em `logs/rodrigo/MEDICOES.csv` e capturas `DD-2627-Proj-Grp04-Cap04-01.pcapng` / `Cap04-02.pcapng`) e criar as 2 VMs IaaS para a Exp. 4.3 seguindo `edge/IAAS_GUIA.md`.
+
+### 2026-12-07 15:25 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** RA1-1, RA1-2, RA1-3, RA1-4, RA1-5, RA1-6
+- **Objetivo:** Escolher e justificar o proxy da Camada 2 (HAProxy 3.0 LTS vs NGINX OSS vs ATS), implementar o ambiente isolado Docker da Zona A conforme `CONTRATO_INTERFACES.md` (proxy `edge-a` + 2 *stubs* `app-a1` e `app-a2`) e criar os scripts de validação funcional e preparação de medições das Experiências 4.1 e 4.2.
+- **Ficheiros alterados:** `edge/docker-compose.yml`, `edge/haproxy/haproxy.cfg`, `edge/stub/Dockerfile`, `edge/stub/app.py`, `edge/README.md`, `scripts/edge/test_contrato.sh`, `scripts/edge/exp41_cache_benchmark.py`, `scripts/edge/exp42_stickiness_failover.py`, `scripts/edge/README.md`, `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:** Sintaxe Python validada com `py_compile` nos 3 ficheiros `.py`; *smoke test* HTTP ao `edge/stub/app.py` validou `/health` (200), `/api/whoami` (`Cache-Control: no-store`, `SESSIONID`), `/static/teste.txt` e `/static/payload-100k.txt` (`Cache-Control: public, max-age=3600`, `X-App-Node`, `X-Zone`) e `/_stub/stats`. O arranque de `docker compose up` ainda não foi executado porque este PC não tem Docker Desktop nem WSL instalados de momento.
+- **Próximo passo:** Instalar/ativar Docker (Desktop ou ambiente Linux/VM), subir `edge/docker-compose.yml`, correr `scripts/edge/test_contrato.sh --test-failover` para validar o HAProxy em execução e, de seguida, avançar para RA1-7 (IaaS) e Fase 2 (Experiências 4.1 e 4.2 com capturas Wireshark `Cap04-01` e `Cap04-02` e registo real em `logs/rodrigo/MEDICOES.csv`).

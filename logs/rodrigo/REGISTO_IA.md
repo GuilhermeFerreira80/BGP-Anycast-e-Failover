@@ -4,3 +4,5 @@
 
 | Data | Ferramenta / Agente | Tarefa Assistida | Validação Humana Feita |
 |---|---|---|---|
+| 2026-12-07 | Antigravity | RA1-1 a RA1-6: comparação técnica de proxies (HAProxy 3.0 vs NGINX OSS vs ATS), criação da configuração `edge/haproxy/haproxy.cfg`, `edge/docker-compose.yml`, *stubs* Python (`edge/stub/`) e scripts de validação/medição (`scripts/edge/`) | Escolha do HAProxy 3.0 e estrutura aprovadas pelo aluno; validado ao vivo em Docker Desktop (`GET /health` 200/503, cache `MISS`→`HIT`, *stickiness* `SERVERID` e failover com 0 erros) |
+| 2026-12-07 | Antigravity | RA1-7 e preparação Fase 2: criação de `scripts/edge/captura_tshark.ps1` (integração `tshark` 4.6.7 / Npcap) e `edge/IAAS_GUIA.md` (guia das 2 VMs IaaS e medição RTT da Exp. 4.3), mais ajuste de `timeout connect 1s` / `option redispatch 1` | Listagem de interfaces Npcap testada com `tshark`; guia IaaS pronto para revisão e execução pelo aluno |

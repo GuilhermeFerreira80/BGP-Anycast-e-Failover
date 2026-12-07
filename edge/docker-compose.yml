@@ -1,0 +1,71 @@
+# Camada 2 — CDN Edge (Fase 1: Desenvolvimento Isolado com Stubs)
+# Responsável: Rodrigo Andrade (branch rodrigo)
+# Contrato: docs/CONTRATO_INTERFACES.md
+#
+# Rede da Zona A (172.16.1.0/24):
+#   - edge-a: 172.16.1.10 (porta interna 80/tcp; host ${EDGE_PORT:-8080})
+#   - app-a1: 172.16.1.21 (porta interna 8000/tcp; stub local 127.0.0.1:8001)
+#   - app-a2: 172.16.1.22 (porta interna 8000/tcp; stub local 127.0.0.1:8002)
+
+services:
+  edge-a:
+    image: haproxy:3.0-alpine
+    container_name: edge-a
+    restart: unless-stopped
+    environment:
+      EDGE_NODE: "${EDGE_NODE:-edge-a}"
+      APP1_NAME: "${APP1_NAME:-app-a1}"
+      APP1_HOST: "${APP1_HOST:-172.16.1.21}"
+      APP2_NAME: "${APP2_NAME:-app-a2}"
+      APP2_HOST: "${APP2_HOST:-172.16.1.22}"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "${EDGE_PORT:-8080}:80"
+      - "127.0.0.1:${STATS_PORT:-8404}:8404"
+    depends_on:
+      - app-a1
+      - app-a2
+    networks:
+      zone_a:
+        ipv4_address: 172.16.1.10
+
+  app-a1:
+    build:
+      context: ./stub
+    container_name: app-a1
+    restart: unless-stopped
+    environment:
+      APP_NODE: "app-a1"
+      ZONE: "A"
+      PORT: "8000"
+      STATIC_DELAY_MS: "${STATIC_DELAY_MS:-0}"
+    ports:
+      - "127.0.0.1:8001:8000"
+    networks:
+      zone_a:
+        ipv4_address: 172.16.1.21
+
+  app-a2:
+    build:
+      context: ./stub
+    container_name: app-a2
+    restart: unless-stopped
+    environment:
+      APP_NODE: "app-a2"
+      ZONE: "A"
+      PORT: "8000"
+      STATIC_DELAY_MS: "${STATIC_DELAY_MS:-0}"
+    ports:
+      - "127.0.0.1:8002:8000"
+    networks:
+      zone_a:
+        ipv4_address: 172.16.1.22
+
+networks:
+  zone_a:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.1.0/24
+          gateway: 172.16.1.1
