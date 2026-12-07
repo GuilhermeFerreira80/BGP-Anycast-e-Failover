@@ -5,6 +5,17 @@
 
 ---
 
+### 2026-12-07 17:48 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** RA2-3 (Exp. 4.3 — IaaS Azure for Students)
+- **Objetivo:** Provisionar 2 VMs Ubuntu 24.04 (`Standard_B2ats_v2`) em regiões distintas autorizadas pela política do Azure for Students (`spaincentral` — Madrid e `polandcentral` — Varsóvia, ~2 290 km), medir o RTT real (ICMP `ping` e TCP/HTTP `curl`), capturar `DD-2627-Proj-Grp04-Cap04-03.pcapng` e eliminar de imediato os recursos para preservar créditos.
+- **Ficheiros alterados:** `capturas/DD-2627-Proj-Grp04-Cap04-03.pcapng`, `logs/rodrigo/MEDICOES.csv`, `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:**
+  - **ICMP `ping` (3×30 pacotes, `0%` perda):** RTT médio **`42,39 ms`** (`42,29` / `42,33` / `42,54 ms`; *jitter* médio `0,77 ms`, mín `42,03 ms`, máx `46,67 ms`).
+  - **TCP/HTTP `curl` (3×20 pedidos GET):** `tcp_connect` médio **`41,99 ms`** (~1 RTT) e `TTFB`/`total` médio **`84,05 ms`** (~2 RTTs: handshake TCP + HTTP GET/200).
+  - **Captura `Cap04-03.pcapng` (`103,7 KB`):** validada com `tshark` (`780` frames: `180` ICMP + `600` TCP / `120` HTTP).
+  - **Limpeza Azure:** `az group delete --name rg-dd2627-grp04-iaas --yes` iniciado imediatamente (`ProvisioningState: Deleting`) e chave SSH temporária apagada.
+- **Próximo passo:** Redigir o Capítulo 4 (`relatorio/Capitulos/capitulo4.tex`) e preencher `relatorio/bib/edge.bib` (`RA2-4`) com todos os resultados reais das Experiências 4.1, 4.2 e 4.3.
+
 ### 2026-12-07 17:20 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** RA2-1, RA2-2
 - **Objetivo:** Executar e registar as medições oficiais das Experiências 4.1 (Cache HIT vs MISS) e 4.2 (*Stickiness* por `SERVERID` e queda de backends) com capturas Wireshark (`tshark`) no padrão do Grupo 04.
