@@ -5,6 +5,17 @@
 
 ---
 
+### 2026-12-07 20:50 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** GF2-1, GF2-2, GF2-3, GF2-4 (Experiências oficiais 3.1 a 3.4 concluídas)
+- **Objetivo:** Executar todas as experiências oficiais da Camada 1 com scripts reprodutíveis, gravar as 4 capturas Wireshark (`DD-2627-Proj-Grp04-Cap03-01..04.pcapng`) e registar todas as medições reais em `logs/guilherme/MEDICOES.csv`.
+- **Ficheiros alterados:** `scripts/rede/exp31_ebgp_catchments.py`, `scripts/rede/exp32_failover_bfd.py`, `scripts/rede/exp33_netem_policy.py`, `scripts/rede/exp34_healthcheck.py`, `scripts/rede/README.md`, `capturas/DD-2627-Proj-Grp04-Cap03-01.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap03-02.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap03-03.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap03-04.pcapng`, `logs/guilherme/MEDICOES.csv`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:**
+  - **Exp. 3.1 (`Cap03-01.pcapng`, 17 KB):** convergência eBGP `3,54 s`; timers negociados `Hold=180 s / Keepalive=60 s`; `client-a` → `zona A` (`0,306 ms`), `client-b` → `zona B` (`0,273 ms`); `6 OPEN`, `20 UPDATE`, `4 NOTIFICATION`, `6 KEEPALIVE`.
+  - **Exp. 3.2 (`Cap03-02.pcapng`, 390 KB, 40 BFD + 13 BGP pkts):** retirada controlada `0,13–0,15 s` (`0` perdidos); paragem de nó `0,13–0,15 s` (`0` perdidos); falha silenciosa timers `60/180 s` `>180 s` (`1933` perdidos); timers `3/9 s` média `11,17 s` (`106,7` perdidos); **BGP + BFD (`300 ms × 3`)** média `0,99 s` (`9,0` perdidos).
+  - **Exp. 3.3 (`Cap03-03.pcapng`, 1,13 MB, 23 BGP pkts):** calibração `tc netem` `0 / 30 / 60 / 100 ms` → `0,428 / 30,884 / 60,676 / 100,658 ms`; com `100 ms` no link A e sem política, BGP mantém `zona A` (`100,484 ms`); com `local-preference 200` ou `as-path prepending 3x`, comuta para `zona B` (`0,227 ms` / `0,211 ms`).
+  - **Exp. 3.4 (`Cap03-04.pcapng`, 468 KB, 38 HTTP + 4 BGP pkts):** sem *health check*, `/health` devolve `503` mas BGP mantém rota para `zona A`; com `healthcheck_bgp.sh` (`1 s`, 3 falhas / 2 OKs, N=3), *failover* médio `4,72 s` e recuperação média `2,50 s`.
+- **Próximo passo:** Redigir o Capítulo 3 (`relatorio/Capitulos/capitulo3.tex`, tarefa `GF2-5`) com base nestas medições e capturas.
+
 ### 2026-12-07 18:10 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** GF1-2 a GF1-7 (validação ao vivo em Docker Desktop — Fase 1 concluída)
 - **Objetivo:** Validar toda a Camada 1 ao vivo em Docker Desktop (29.10.1 / Compose v5.8.1): sessões eBGP, *catchments* *anycast*, encaminhamento *unicast* inter-zona, calibração `netem.sh` e *failover*/recuperação automática via `healthcheck_bgp.sh`.

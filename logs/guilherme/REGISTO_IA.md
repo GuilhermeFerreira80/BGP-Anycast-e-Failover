@@ -6,3 +6,4 @@
 |---|---|---|---|
 | 2026-12-07 | Antigravity | Criação dos ficheiros da Fase 1 (GF1-1 a GF1-7): `rede.bib`, `ESTUDO_CAMADA1.md`, configs FRR, `docker-compose.yml`, *stubs* HTTP, clientes e scripts `healthcheck_bgp.sh` / `netem.sh` | Estrutura, IPs e alinhamento com o contrato de interfaces revistos pelo aluno; aguarda execução em Docker/VM |
 | 2026-12-07 | Antigravity | Validação ao vivo em Docker Desktop (GF1-2 a GF1-7) e correção da distância administrativa (`blackhole` AD 1 vs eBGP AD 20) para recuperação do `healthcheck_bgp.sh` | Sessões BGP, *catchments*, `netem.sh` e *failover*/recuperação automática validados ao vivo pelo aluno |
+| 2026-12-07 | Antigravity | Criação e execução dos scripts reprodutíveis das Exp. 3.1 a 3.4 (`GF2-1` a `GF2-4`), capturas `Cap03-01..04.pcapng` e preenchimento de `MEDICOES.csv` | Todas as medições executadas ao vivo em Docker Desktop e capturas validadas com `tshark` pelo aluno |
