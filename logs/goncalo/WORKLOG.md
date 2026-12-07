@@ -6,6 +6,14 @@
 ---
 
 ### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-1 (e preparação do ambiente)
+- **Objetivo:** Instalar o ambiente local (Python 3.12.10, WSL2, Docker Desktop: Engine 29.10.1, Compose v5.8.1) e estudar CAP/PACELC, replicação síncrona vs assíncrona, Raft, Galera e Redis para escolher a base de dados distribuída.
+- **Ficheiros alterados:** `app/ESCOLHA_BD.md` (novo: estudo, comparação, decisão e colocação dos nós), `relatorio/bib/app.bib` (13 referências `app:`), `app/README.md`.
+- **Decisão proposta:** CockroachDB (CP, Raft) como *backend* principal + Redis assíncrono com Sentinel (AP) como *backend* de comparação, escolhidos por `STATE_BACKEND`; Galera descartado (equivalente ao CockroachDB em CAP/PACELC). 3 nós CockroachDB com maioria na Zona B (`db-a1`, `db-b1`, `db-b2`) para sobreviver à queda da Zona A na Exp. 6.1.
+- **Validação / Resultado:** `docker run hello-world` OK. Sem medições (apenas estudo). Decisão a validar pelo Gonçalo e a comunicar ao grupo.
+- **Próximo passo:** GN1-2 — app FastAPI com a API do contrato e camada de armazenamento `RedisStore` / `CockroachStore`.
+
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** G0-1
 - **Objetivo:** Organizar o trabalho para que os 3 elementos trabalhem de forma independente: uma camada por pessoa, contrato de interfaces fixo (IPs, portas, API, *stubs*) e integração só no fim.
 - **Ficheiros alterados:** `docs/PLANO_TRABALHO.md` e `docs/CONTRATO_INTERFACES.md` (novos); pastas `edge/`, `app/`, `scripts/{rede,edge,app}/`; `logs/{guilherme,rodrigo,goncalo,integracao}/`; `relatorio/Capitulos/capitulo3-6.tex`, `relatorio/bib/*.bib`, `relatorio/main.tex`, `relatorio/extras.sty` (macro `\captura`); `AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`, `README.md`, `logs/README.md`, `capturas/README.md`, `gns3/README.md`, `scripts/README.md`; cabeçalhos de `logs/WORKLOG.md` e `logs/REGISTO_IA.md` (arquivados).

@@ -5,3 +5,4 @@
 | Data | Ferramenta / Agente | Tarefa Assistida | Validação Humana Feita |
 |---|---|---|---|
 | 2026-12-07 | Claude Code (Claude Opus 5.5) | Proposta de divisão do trabalho em 3 camadas independentes, contrato de interfaces, reorganização de pastas/logs e esqueleto dos capítulos 3–6 | Plano e contrato a rever pelo aluno e a aprovar pelos colegas no Pull Request |
+| 2026-12-07 | Claude Code (Claude Opus 5.5) | Instalação do ambiente (Python, WSL2, Docker); GN1-1: resumo de CAP/PACELC/Raft, comparação Redis vs CockroachDB vs Galera, proposta de decisão e colocação dos nós (`app/ESCOLHA_BD.md`), referências em `app.bib` | Docker testado com `hello-world`; decisão e referências a rever pelo aluno (confirmar as referências nas fontes originais antes de as citar) |
