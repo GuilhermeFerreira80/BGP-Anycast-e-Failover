@@ -96,7 +96,7 @@ Com só 2 zonas, uma maioria não pode ficar "ao meio": **a zona que tiver a mai
 | Experiência | O que mede | Coluna(s) em `MEDICOES.csv` |
 |---|---|---|
 | 5.1 | Escrita na Zona A → leitura na Zona B: atraso de replicação | `atraso_replicacao_ms` |
-| 5.2 | Latência de escrita com `netem` 0 / 30 / 60 / 100 ms, Redis vs CockroachDB | `latencia_escrita_ms`, `netem_inter_zona_ms`, `base_dados` |
+| 5.2 | Latência de escrita com RTT inter-zona (`netem`) de 0 / 30 / 60 / 100 ms, Redis vs CockroachDB | `latencia_escrita_ms`, `netem_inter_zona_ms`, `base_dados` |
 | 5.3 | Queda de uma zona: escritas aceites, dados perdidos, comportamento do quórum | `dados_perdidos`, `observacoes` |
 
 Hipóteses a confirmar ou refutar pelas medições (não são resultados):

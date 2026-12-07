@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-5 + decisão sobre o GN1-4
+- **Objetivo:** (1) Decisão do Gonçalo: os níveis 0 / 30 / 60 / 100 ms do plano são o **RTT** entre zonas. (2) GN1-5: testar a app diretamente nos nós (`:8000`, IPs do contrato), sem proxy nem BGP.
+- **Ficheiros alterados:** `scripts/app/netem.sh` (`set` passa a receber o RTT e aplica metade em cada sentido), `logs/goncalo/MEDICOES.csv` (coluna `netem_inter_zona_ms` das 5 linhas `calib-netem` convertida para RTT alvo: 0/30/60/100/60; medições e observações inalteradas), `app/README.md`, `scripts/app/README.md`, `app/ESCOLHA_BD.md`.
+- **Validação / Resultado:** `netem.sh set 30` → RTT médio 30,317 ms; `set 60` → RTT médio 63,281 ms (máx. 90,327 ms num pacote isolado; verificação, não registada como medição). GN1-5: cliente em `172.16.1.100` (Zona A) → `curl -i http://172.16.2.21:8000/api/whoami` 200 com `X-App-Node: app-b1`, `X-Zone: B`, `Cache-Control: no-store`, `Set-Cookie: SESSIONID`; `smoke_test.py` aos 4 nós em `:8000` "TUDO OK", incluindo sessão partilhada entre zonas (backend CockroachDB).
+- **Próximo passo:** Fase 1 concluída. Comunicar a convenção RTT ao Guilherme e ao Rodrigo. Fase 2 — GN2-1 (Exp. 5.1).
+
 ### 2026-12-07 17:25 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN1-4
 - **Objetivo:** Simular a latência WAN entre zonas com `tc netem` no router `wan` (saída das duas interfaces, por isso o valor é por sentido e o RTT ≈ 2×) e verificar que o atraso é efetivamente aplicado.

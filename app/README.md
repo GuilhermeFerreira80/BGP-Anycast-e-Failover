@@ -67,11 +67,23 @@ python scripts/app/smoke_test.py http://localhost:8011 http://localhost:8012 htt
 
 ### Latência WAN entre zonas (GN1-4)
 ```sh
-sh scripts/app/netem.sh set 30    # 30 ms em cada sentido -> RTT entre zonas ~60 ms
+sh scripts/app/netem.sh set 60    # RTT entre zonas 60 ms (30 ms em cada sentido)
 sh scripts/app/netem.sh rtt       # confirma com ping app-a1 -> db-b1
 sh scripts/app/netem.sh off
 ```
-Calibração real (20 pings, `logs/goncalo/MEDICOES.csv`, `exp=calib-netem`): 0 / 15 / 30 / 50 ms por sentido deram RTT médio de 0,087 / 30,18 / 60,28 / 100,17 ms.
+**Convenção do grupo:** os níveis 0 / 30 / 60 / 100 ms do plano (Exp. 5.2) são o **RTT** entre zonas, comparável com o RTT real entre regiões da experiência IaaS (RA2-3). A coluna `netem_inter_zona_ms` de `MEDICOES.csv` guarda o RTT alvo.
+
+Calibração real (20 pings, `logs/goncalo/MEDICOES.csv`, `exp=calib-netem`): RTT alvo 0 / 30 / 60 / 100 ms → RTT médio medido 0,087 / 30,18 / 60,28 / 100,17 ms.
+
+### Teste direto aos nós (GN1-5)
+Sem proxy nem BGP: um cliente dentro da Zona A (`172.16.1.100`, gama livre do contrato) faz pedidos aos 4 nós em `:8000`:
+```sh
+docker run --rm -i --network grp04-app_zona-a --ip 172.16.1.100 --cap-add NET_ADMIN grp04-app sh -c '
+  ip route add 172.16.2.0/24 via 172.16.1.1
+  curl -i http://172.16.2.21:8000/api/whoami
+  cat > /tmp/s.py; python /tmp/s.py http://172.16.1.21:8000 http://172.16.1.22:8000 http://172.16.2.21:8000 http://172.16.2.22:8000' \
+  < scripts/app/smoke_test.py
+```
 
 | Acesso a partir do PC | Endereço |
 |---|---|
