@@ -9,6 +9,7 @@
 #   ./netem.sh status
 
 set -euo pipefail
+export MSYS_NO_PATHCONV=1
 
 ROUTER="${TIER1_CONTAINER:-frr-tier1}"
 

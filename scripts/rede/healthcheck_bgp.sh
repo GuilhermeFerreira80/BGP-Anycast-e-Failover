@@ -3,6 +3,7 @@
 # Uso: ./healthcheck_bgp.sh <a|b> [interval_s] [fail_threshold] [ok_threshold]
 
 set -euo pipefail
+export MSYS_NO_PATHCONV=1
 
 ZONE="${1:-a}"
 INTERVAL="${2:-1}"
