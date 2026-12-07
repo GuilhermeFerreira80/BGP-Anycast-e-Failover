@@ -1,1 +1,6 @@
 data_hora,autor,exp,variante,repeticao_n,base_dados,netem_inter_zona_ms,operacao,latencia_escrita_ms,latencia_leitura_ms,atraso_replicacao_ms,dados_perdidos,ficheiro_captura,observacoes
+2026-12-07 17:20:58,Gonçalo Fresco,calib-netem,ping app-a1->db-b1 via wan,20,-,0,ping_icmp,,,,0,,"RTT min/avg/max/mdev = 0.036/0.087/0.487/0.093 ms; 0% perda"
+2026-12-07 17:21:04,Gonçalo Fresco,calib-netem,ping app-a1->db-b1 via wan,20,-,15,ping_icmp,,,,0,,"netem 15 ms por sentido; RTT min/avg/max/mdev = 30.102/30.178/30.280/0.048 ms; 0% perda"
+2026-12-07 17:21:09,Gonçalo Fresco,calib-netem,ping app-a1->db-b1 via wan,20,-,30,ping_icmp,,,,0,,"netem 30 ms por sentido; RTT min/avg/max/mdev = 60.124/60.282/60.786/0.145 ms; 0% perda"
+2026-12-07 17:21:14,Gonçalo Fresco,calib-netem,ping app-a1->db-b1 via wan,20,-,50,ping_icmp,,,,0,,"netem 50 ms por sentido; RTT min/avg/max/mdev = 100.061/100.168/100.275/0.056 ms; 0% perda"
+2026-12-07 17:21,Gonçalo Fresco,calib-netem,ping app-a1->db-b1 via wan (jitter 5 ms + perda 1%),50,-,30,ping_icmp,,,,1 de 50 pacotes,,"netem 30 ms +-5 ms normal + 1% perda por sentido; RTT min/avg/max/mdev = 39.070/59.301/75.191/7.714 ms; 2% perda; hora sem segundos (não registada no teste)"

@@ -65,6 +65,14 @@ sh scripts/app/zonas.sh down                    # apagar tudo
 python scripts/app/smoke_test.py http://localhost:8011 http://localhost:8012 http://localhost:8021 http://localhost:8022
 ```
 
+### Latência WAN entre zonas (GN1-4)
+```sh
+sh scripts/app/netem.sh set 30    # 30 ms em cada sentido -> RTT entre zonas ~60 ms
+sh scripts/app/netem.sh rtt       # confirma com ping app-a1 -> db-b1
+sh scripts/app/netem.sh off
+```
+Calibração real (20 pings, `logs/goncalo/MEDICOES.csv`, `exp=calib-netem`): 0 / 15 / 30 / 50 ms por sentido deram RTT médio de 0,087 / 30,18 / 60,28 / 100,17 ms.
+
 | Acesso a partir do PC | Endereço |
 |---|---|
 | Apps Zona A | `http://localhost:8011`, `http://localhost:8012` |

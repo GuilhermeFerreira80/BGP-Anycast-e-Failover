@@ -5,6 +5,14 @@
 
 ---
 
+### 2026-12-07 17:25 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-4
+- **Objetivo:** Simular a latência WAN entre zonas com `tc netem` no router `wan` (saída das duas interfaces, por isso o valor é por sentido e o RTT ≈ 2×) e verificar que o atraso é efetivamente aplicado.
+- **Ficheiros alterados:** `scripts/app/netem.sh` (novo), `scripts/app/README.md`, `app/README.md`, `logs/goncalo/MEDICOES.csv` (5 linhas de calibração).
+- **Validação / Resultado:** Ping `app-a1` → `db-b1` (20 pacotes): 0 / 15 / 30 / 50 ms por sentido → RTT médio 0,087 / 30,178 / 60,282 / 100,168 ms (mdev ≤ 0,145 ms). Com 30 ms ± 5 ms + 1% de perda: RTT médio 59,301 ms, mdev 7,714 ms, 2% de perda (50 pacotes). `smoke_test.py` "TUDO OK" com RTT 100 ms nos dois *backends*. Ambiente deixado com `STATE_BACKEND=cockroach` e sem netem.
+- **Decisão a confirmar:** o plano fala em "netem 0 / 30 / 60 / 100 ms"; proposta: interpretar como **RTT** entre zonas (`set 0/15/30/50`), por ser comparável com o RTT real entre regiões da experiência IaaS do Rodrigo (RA2-3).
+- **Próximo passo:** Fase 1 concluída. Fase 2 — GN2-1 (Exp. 5.1, atraso de replicação A → B), com captura `Cap05-01`.
+
 ### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN1-3
 - **Objetivo:** Ambiente `docker compose` com as 2 zonas nos IPs do contrato: 4 nós de app, CockroachDB com 3 nós (maioria na Zona B), Redis primário (A) + réplica (B) + 3 Sentinels (quórum 2), e um router `wan` em `172.16.1.1`/`172.16.2.1` por onde passa todo o tráfego entre zonas (ponto onde o GN1-4 aplica o `netem`).
