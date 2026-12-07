@@ -5,6 +5,27 @@
 
 ---
 
+### 2026-12-07 19:00 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-2 (Exp. 5.2)
+- **Objetivo:** Latência de escrita em função do RTT entre zonas (0/30/60/100 ms), para Redis (assíncrono) e CockroachDB (consenso) com o *leaseholder* fixado em B e em A, escrevendo a partir da Zona A e da Zona B, a dois níveis: pela app (`POST /api/cart/items`) e diretamente na base de dados (Redis `HINCRBY` no primário; CockroachDB um `INSERT ... ON CONFLICT` em autocommit no nó da zona de origem). 30 repetições por combinação (48 combinações).
+- **Ficheiros alterados:** `scripts/app/{lib_exp.sh,exp52.sh,exp52_cliente.py,analisar_cap52.py}` (novos), `scripts/app/README.md`, `logs/goncalo/MEDICOES.csv` (+1440 linhas + 12 da captura), `logs/goncalo/exp52_janelas_captura.txt` (novo), `capturas/DD-2627-Proj-Grp04-Cap05-02.pcapng` (novo).
+- **Problemas encontrados no ensaio (corrigidos antes da medição real):** (1) com o cliente ligado às duas zonas, a escrita Redis "a partir de B" não atravessava a WAN (deu ~0,2 ms): o cliente passou a correr só na rede da zona de origem, com rota via `wan`; verificado depois que a escrita direta B → primário em A custa 1 RTT. (2) Um teste rápido manual correu sem netem (caminho do projeto mal calculado com `sh -c`); esses números foram descartados (CSV de ensaio, não o oficial).
+- **Validação / Resultado (mediana da escrita, ms; RTT 0 / 30 / 60 / 100):**
+
+  | Variante | Pela app | BD direta |
+  |---|---|---|
+  | Redis, origem A | 2,10 / 2,15 / 2,34 / 2,67 | 0,42 / 0,28 / 0,31 / 0,30 |
+  | Redis, origem B | 2,63 / 32,91 / 63,27 / 103,25 | 0,38 / 30,61 / 60,56 / 100,60 |
+  | CRDB lease B, origem A | 9,94 / 132,92 / 252,74 / 412,21 | 5,64 / 65,84 / 126,19 / 205,38 |
+  | CRDB lease B, origem B | 9,86 / 8,19 / 9,89 / 7,17 | 4,51 / 4,44 / 3,87 / 3,59 |
+  | CRDB lease A, origem A | 7,73 / 68,55 / 129,67 / 209,72 | 4,19 / 33,65 / 64,01 / 103,96 |
+  | CRDB lease A, origem B | 9,28 / 163,26 / 314,45 / 512,89 | 4,59 / 95,98 / 187,05 / 305,75 |
+
+  Em RTTs: Redis 0 (origem A) ou 1 RTT (origem B, pedido ao primário em A). CockroachDB pela app: lease B/origem A ≈ 4, lease B/origem B ≈ 0, lease A/origem A ≈ 2, lease A/origem B ≈ 5. BD direta (uma instrução em autocommit): ≈ 2 / 0 / 1 / 3. A transação da app (INSERT + SELECT + COMMIT) custa mais 1–2 RTT do que uma escrita única.
+  Leaseholder verificado no fim de cada série: nunca saiu da zona fixada. Sem escritas com erro.
+- **Captura `Cap05-02`:** CockroachDB, RTT 60, bridge da Zona B, porta 26257, 3 escritas pela app por cenário (lease B/A × origem A/B), 7,7 MB. `exp52.sh analisar` (trocas comuns às 3 escritas, agrupadas em rondas): **4 / 0 / 2 / 5 idas e voltas pela WAN**, o que coincide com as latências medidas (ex.: lease B/origem A: trocas a +32, +93, +155, +217 ms, espaçadas de ~1 RTT). Com lease B/origem B, nenhuma troca na WAN: o quórum (db-b1 + db-b2) é local; só passa uma replicação para A (~887 B) que a escrita não espera.
+- **Próximo passo:** decidir a posição do lease para a integração (Exp. 6.1); GN2-3 (Exp. 5.3, queda de uma zona).
+
 ### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN2-1 (Exp. 5.1) — variantes com *leaseholder* fixado
 - **Objetivo:** Decisão do Gonçalo: controlar a posição do *leaseholder* do CockroachDB (`lease_preferences`) para que não mude a meio de uma série, e medir as duas posições como variantes (lease em B e lease em A), 30 repetições × RTT 0/30/60/100.
