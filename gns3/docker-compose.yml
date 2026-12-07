@@ -1,0 +1,213 @@
+services:
+  frr-tier1:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-tier1
+    hostname: frr-tier1
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-tier1/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-t1-a:
+        ipv4_address: 10.0.1.1
+      net-t1-b:
+        ipv4_address: 10.0.2.1
+
+  frr-isp-a:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-isp-a
+    hostname: frr-isp-a
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-isp-a/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-t1-a:
+        ipv4_address: 10.0.1.2
+      net-isp-a-edge:
+        ipv4_address: 10.1.1.1
+      net-cli-a:
+        ipv4_address: 10.10.1.1
+
+  frr-isp-b:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-isp-b
+    hostname: frr-isp-b
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-isp-b/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-t1-b:
+        ipv4_address: 10.0.2.2
+      net-isp-b-edge:
+        ipv4_address: 10.2.1.1
+      net-cli-b:
+        ipv4_address: 10.10.2.1
+
+  frr-edge-a:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-edge-a
+    hostname: frr-edge-a
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-edge-a/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-isp-a-edge:
+        ipv4_address: 10.1.1.2
+      net-zona-a:
+        ipv4_address: 172.16.1.1
+
+  frr-edge-b:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-edge-b
+    hostname: frr-edge-b
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-edge-b/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-isp-b-edge:
+        ipv4_address: 10.2.1.2
+      net-zona-b:
+        ipv4_address: 172.16.2.1
+
+  stub-edge-a:
+    build: ./stub
+    container_name: stub-edge-a
+    hostname: stub-edge-a
+    cap_add:
+      - NET_ADMIN
+    environment:
+      ZONE: "A"
+      NODE_NAME: "stub-edge-a"
+      GATEWAY_IP: "172.16.1.1"
+    networks:
+      net-zona-a:
+        ipv4_address: 172.16.1.10
+
+  stub-edge-b:
+    build: ./stub
+    container_name: stub-edge-b
+    hostname: stub-edge-b
+    cap_add:
+      - NET_ADMIN
+    environment:
+      ZONE: "B"
+      NODE_NAME: "stub-edge-b"
+      GATEWAY_IP: "172.16.2.1"
+    networks:
+      net-zona-b:
+        ipv4_address: 172.16.2.10
+
+  client-a:
+    build: ./client
+    container_name: client-a
+    hostname: client-a
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      GATEWAY_IP: "10.10.1.1"
+    networks:
+      net-cli-a:
+        ipv4_address: 10.10.1.100
+
+  client-b:
+    build: ./client
+    container_name: client-b
+    hostname: client-b
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      GATEWAY_IP: "10.10.2.1"
+    networks:
+      net-cli-b:
+        ipv4_address: 10.10.2.100
+
+networks:
+  net-t1-a:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.0.1.0/29
+          gateway: 10.0.1.6
+  net-t1-b:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.0.2.0/29
+          gateway: 10.0.2.6
+  net-isp-a-edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.1.1.0/29
+          gateway: 10.1.1.6
+  net-isp-b-edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.2.1.0/29
+          gateway: 10.2.1.6
+  net-cli-a:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.1.0/24
+          gateway: 10.10.1.254
+  net-cli-b:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.2.0/24
+          gateway: 10.10.2.254
+  net-zona-a:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.1.0/24
+          gateway: 172.16.1.254
+  net-zona-b:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.2.0/24
+          gateway: 172.16.2.254
