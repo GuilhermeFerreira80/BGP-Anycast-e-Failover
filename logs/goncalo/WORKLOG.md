@@ -6,6 +6,18 @@
 ---
 
 ### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-4 — Capítulo 5 do relatório
+- **Objetivo:** Escrever `relatorio/Capitulos/capitulo5.tex` com contextualização histórica, teoria (CAP, PACELC, replicação assíncrona/Sentinel, Raft/leaseholder, hipóteses), arquitetura (API, stores, topologia com figura TikZ, colocação dos nós, convenção RTT, lease em B), guião laboratorial reprodutível (comandos reais dos scripts, filtros Wireshark das capturas Cap05-01/02/03) e resultados (calibração, Exp. 5.1, 5.2, 5.3, validade e limitações, implicações para a integração).
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo5.tex`, `relatorio/Inicio/lista_abreviaturas.tex` (+ API, CAP, CPU, CRDB, HTTP, JSON, PACELC, SQL, inseridas por ordem alfabética, sem mexer nas linhas existentes).
+- **Validação / Resultado:**
+  - Todos os números vêm de `MEDICOES.csv` (sem estimativas). Recontados a partir do CSV durante a escrita: 360/360 leituras CockroachDB viram a escrita à 1.ª leitura; Redis precisou de 8–18 / 22–37 / 47–60 leituras a RTT 30 / 60 / 100.
+  - `Cap05-01` reanalisada: o `HINCRBY` chega a redis-a1 a +2874,7 ms e a réplica recebe-o a +2904,9 ms (~30 ms = meio RTT). As "retransmissões" que o Wireshark mostra são o mesmo segmento visto nas duas bridges (documentado no guião).
+  - `Cap05-03` reanalisada: partição a +12,2 s; `SLAVEOF NO ONE` de sentinel-b1 a redis-b1 a +18,4 s (6,2 s depois); reposição a +42,8 s; `SLAVEOF 172.16.2.35` a redis-a1 a +53,9 s (11,1 s depois, coerente com a última escrita perdida ~10,8–11,2 s após a reposição); `PSYNC` → `FULLRESYNC` (histórico de redis-a1 descartado).
+  - Regras do relatório: sem `\textbf` no corpo; capturas com `\captura{05}{NN}`; citações só de `app.bib` e `tc:netem`.
+  - Compilação: `main.tex` compilado em TeX Live 2026 (imagem Docker `texlive/texlive:latest-medium`, numa cópia na pasta temporária) com pdflatex + bibtex (IEEEtran), sem erros, sem citações indefinidas. Tabelas largas do capítulo compactadas (`\footnotesize`, colunas `p{}`); restam 2 avisos *overfull* pequenos (4–13 pt) em parágrafos com citações. Páginas do capítulo inspecionadas visualmente (figura TikZ e tabelas corretas).
+- **Próximo passo:** o Gonçalo deve ler o capítulo e validar a interpretação (especialmente o modelo das idas e voltas da Exp. 5.2 e a discussão de H2). Depois: Fase 3 (integração, I3-3 / Exp. 6.1).
+
+### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** Verificação das Fases 1 e 2 antes do GN2-4 (pedida pelo Gonçalo)
 - **Objetivo:** Confirmar que tudo o que foi feito está correto e é reproduzível antes de escrever o Capítulo 5.
 - **Validação / Resultado:**

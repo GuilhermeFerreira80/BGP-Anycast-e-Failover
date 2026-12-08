@@ -3,10 +3,414 @@
 % RESPONSÁVEL: Gonçalo Fresco (branch goncalo) — só o responsável edita este ficheiro.
 % Capturas deste capítulo: DD-2627-Proj-Grp04-Cap05-NN.pcapng (no texto: \captura{05}{01})
 % Referências: relatorio/bib/app.bib (chaves com prefixo "app:")
+% Todos os valores numéricos vêm de logs/goncalo/MEDICOES.csv (nada estimado).
 %--------------------------------------
 \chapter{Camada de Aplicação e Estado Distribuído}\label{cap:app}
 
-% \section{Contextualização Histórica e Tecnológica}
-% \section{Replicação, Consenso e o Teorema CAP}
-% \section{Guião Laboratorial}
-% \section{Resultados e Discussão}
+\vspace*{10pt}
+\hspace*{12pt}As camadas descritas nos capítulos anteriores garantem que um pedido de um cliente chega a uma réplica viva do serviço: o BGP \textit{anycast} escolhe o centro de dados (Capítulo~\ref{cap:rede}) e o \textit{edge} da CDN escolhe o servidor de aplicação e serve o conteúdo estático a partir de cache (Capítulo~\ref{cap:edge}). Nenhuma delas resolve, contudo, o problema do estado. Um carrinho de compras criado num centro de dados tem de continuar a existir quando, depois de uma falha, o mesmo cliente passa a ser servido pelo outro centro de dados. Este capítulo trata a terceira camada da arquitetura: uma aplicação \textit{web} sem estado local, cujo estado de sessão vive numa base de dados distribuída por duas zonas, e mede o preço dessa distribuição em latência, em atraso de replicação, em tempo de indisponibilidade e em dados perdidos.
+
+\vspace*{8pt}
+\hspace*{12pt}O capítulo segue a estrutura pedida no enunciado: uma contextualização histórica e tecnológica (Secção~\ref{sec:app:contexto}), a teoria de replicação e consenso que explica os resultados (Secção~\ref{sec:app:teoria}), a descrição da arquitetura construída (Secção~\ref{sec:app:arquitetura}), um guião laboratorial reprodutível (Secção~\ref{sec:app:guiao}) e a apresentação e discussão dos resultados das três experiências realizadas (Secção~\ref{sec:app:resultados}).
+
+%======================================================================
+\vspace*{12pt}
+\section{Contextualização Histórica e Tecnológica}\label{sec:app:contexto}
+\vspace*{10pt}
+
+\hspace*{12pt}Durante muito tempo, a forma habitual de tornar uma base de dados mais disponível foi a replicação primário-réplica: um único nó aceita escritas e envia as alterações a uma ou mais réplicas, que podem servir leituras e substituir o primário quando este falha. A replicação pode ser síncrona (o primário só confirma a escrita depois de a réplica a ter recebido) ou assíncrona (o primário confirma de imediato e envia a alteração depois). A escolha entre as duas é uma escolha entre latência e durabilidade, e ficou no centro do debate quando os sistemas passaram a estar espalhados por vários centros de dados~\cite{app:kleppmann2017}.
+
+\vspace*{8pt}
+\hspace*{12pt}Em 2000, Eric Brewer apresentou a conjetura que ficou conhecida como teorema CAP: um sistema distribuído não consegue garantir em simultâneo consistência, disponibilidade e tolerância a partições~\cite{app:brewer2000}. Gilbert e Lynch formalizaram-na e demonstraram-na em 2002~\cite{app:gilbert2002}. Nos anos seguintes, os grandes operadores da Internet publicaram sistemas que escolhiam deliberadamente a disponibilidade. O Dynamo da Amazon (2007) aceita escritas em qualquer réplica e resolve conflitos depois, oferecendo consistência eventual~\cite{app:decandia2007,app:vogels2009}. Mais tarde, o próprio Brewer clarificou que a escolha só é obrigatória durante uma partição e que, no resto do tempo, o compromisso relevante é outro~\cite{app:brewer2012}. Abadi deu nome a esse compromisso com o modelo PACELC: na ausência de partições, o sistema troca latência por consistência~\cite{app:abadi2012}.
+
+\vspace*{8pt}
+\hspace*{12pt}A década seguinte trouxe o movimento inverso, o regresso à consistência forte em bases de dados geodistribuídas. O algoritmo de consenso Raft, publicado em 2014 com o objetivo explícito de ser mais fácil de compreender do que o Paxos, tornou-se a base de muitos destes sistemas~\cite{app:ongaro2014}. O CockroachDB, descrito em 2020, divide os dados em intervalos (\textit{ranges}), replica cada intervalo com Raft e oferece transações serializáveis com SQL~\cite{app:taft2020}. Em paralelo, armazenamentos em memória como o Redis continuaram a usar a replicação assíncrona clássica, acrescentando o Redis Sentinel para detetar a falha do primário e promover uma réplica de forma automática~\cite{app:redisrepl,app:redissentinel}.
+
+\vspace*{8pt}
+\hspace*{12pt}Este projeto compara precisamente estas duas famílias. O CockroachDB representa a escolha CP (consistência durante partições, com consenso por maioria) e o Redis com Sentinel representa a escolha AP com replicação assíncrona. Foi também considerado o Galera Cluster para MariaDB, que oferece replicação síncrona baseada em certificação~\cite{app:galera}; foi descartado porque, com dois locais, o seu comportamento numa partição é semelhante ao do CockroachDB e não acrescentava um terceiro ponto de comparação ao custo de mais complexidade. A justificação completa da escolha está em \texttt{app/ESCOLHA\_BD.md}.
+
+%======================================================================
+\vspace*{12pt}
+\section{Replicação, Consenso e o Teorema CAP}\label{sec:app:teoria}
+\vspace*{10pt}
+
+\subsection{CAP e PACELC}
+
+\hspace*{12pt}No teorema CAP, consistência significa que todas as leituras veem a escrita mais recente (linearizabilidade), disponibilidade significa que todo o pedido a um nó vivo recebe resposta e tolerância a partições significa que o sistema continua a funcionar mesmo que se percam mensagens entre grupos de nós~\cite{app:gilbert2002}. Como as partições acontecem em qualquer rede real, a escolha prática é entre C e A quando uma partição ocorre: ou o lado minoritário deixa de aceitar escritas (CP), ou continua a aceitá-las arriscando divergência (AP)~\cite{app:brewer2012}.
+
+\vspace*{8pt}
+\hspace*{12pt}O modelo PACELC completa o CAP: se houver partição (P), escolhe-se entre disponibilidade e consistência (A/C); caso contrário (E, \textit{else}), escolhe-se entre latência e consistência (L/C)~\cite{app:abadi2012}. Esta segunda metade é a que mais pesa no dia a dia de um sistema geodistribuído, porque toda a escrita que precise de confirmação de outra zona paga pelo menos um RTT inter-zona. Nos termos do PACELC, o CockroachDB é PC/EC e o Redis com replicação assíncrona é PA/EL.
+
+\vspace*{8pt}
+\subsection{Replicação assíncrona no Redis e o Sentinel}
+
+\hspace*{12pt}No Redis, o primário aplica o comando, responde ao cliente e só depois propaga o comando às réplicas pelo canal de replicação~\cite{app:redisrepl}. A escrita é rápida, mas uma réplica pode estar atrasada e, se o primário falhar antes de propagar, a escrita perde-se. O Redis Sentinel é um conjunto de processos que vigiam o primário. Quando um número de sentinelas igual ou superior ao quórum configurado considera o primário inacessível durante \texttt{down-after-milliseconds}, uma das sentinelas, eleita pela maioria, promove uma réplica~\cite{app:redissentinel}. A documentação avisa que, numa partição, o primário antigo pode continuar a aceitar escritas do seu lado da rede; quando a partição termina, é reconfigurado como réplica do novo primário e essas escritas são descartadas. As opções \texttt{min-replicas-to-write} e \texttt{min-replicas-max-lag} reduzem esta janela, recusando escritas quando o primário não vê réplicas~\cite{app:redisrepl}. Neste projeto não foram ativadas, para observar o comportamento por omissão.
+
+\vspace*{8pt}
+\subsection{Consenso Raft e o \textit{leaseholder} do CockroachDB}
+
+\hspace*{12pt}No Raft, um líder recebe cada escrita, acrescenta-a ao seu registo e envia-a aos seguidores; a entrada é confirmada quando está guardada numa maioria de nós~\cite{app:ongaro2014}. Com três réplicas, a maioria são dois nós, pelo que o sistema tolera a falha de um nó e recusa escritas se ficar com apenas um. No CockroachDB, cada intervalo de chaves é um grupo Raft. Para além do líder Raft existe o \textit{leaseholder}, o nó que detém uma concessão de leitura e que coordena as leituras e escritas desse intervalo; na prática, costuma coincidir com o líder~\cite{app:taft2020,app:crdbrepl}. Daqui resulta uma consequência importante para a latência: uma escrita feita numa zona que não contém o \textit{leaseholder} tem de atravessar a rede inter-zona para chegar ao coordenador, e este tem depois de obter a confirmação de uma maioria. A localização do \textit{leaseholder} pode ser influenciada com \texttt{lease\_preferences} na configuração de zona.
+
+\vspace*{8pt}
+\subsection{Hipóteses}
+
+\hspace*{12pt}Com base nesta teoria, foram formuladas três hipóteses antes das experiências (detalhadas em \texttt{app/ESCOLHA\_BD.md}):
+
+\begin{enumerate}
+    \item[H1.] No Redis, o atraso com que a zona B vê uma escrita feita na zona A cresce com o RTT inter-zona (cerca de metade do RTT, o tempo de ida), sem afetar a latência de escrita; no CockroachDB, a escrita é visível logo após a confirmação, mas a latência de escrita cresce com o RTT.
+    \item[H2.] Ao matar o primário Redis, as escritas confirmadas e ainda não replicadas perdem-se; o CockroachDB não perde escritas confirmadas.
+    \item[H3.] Numa partição, o lado minoritário do CockroachDB fica indisponível para escritas, enquanto o Redis continua disponível nos dois lados, com divergência.
+\end{enumerate}
+
+%======================================================================
+\vspace*{12pt}
+\section{Arquitetura da Camada}\label{sec:app:arquitetura}
+\vspace*{10pt}
+
+\subsection{A aplicação}
+
+\hspace*{12pt}A aplicação, em \texttt{app/service/}, é um serviço FastAPI servido pelo uvicorn na porta 8000. Implementa o contrato definido em \texttt{docs/CONTRATO\_INTERFACES.md}, que é o que o \textit{edge} da CDN e os testes de integração esperam:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Pontos de acesso da aplicação}\label{tab:app:api}
+\begin{tabular}{>{\ttfamily}l p{9.5cm}}
+\toprule
+Pedido & Comportamento \\
+\midrule
+GET /health & 200 se a base de dados responde, 503 caso contrário (usado pelo \textit{edge} para retirar o nó) \\
+GET /api/whoami & identifica o nó e a zona que responderam \\
+GET /api/cart & devolve o carrinho da sessão \\
+POST /api/cart/items & acrescenta \texttt{\{"item", "qty"\}} ao carrinho e responde 201 \\
+DELETE /api/cart & esvazia o carrinho (204) \\
+GET /static/... & ficheiros estáticos, cacheáveis pelo \textit{edge} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\hspace*{12pt}A aplicação não guarda estado em memória. A sessão é identificada por um \textit{cookie} \texttt{SESSIONID} (\texttt{HttpOnly}, \texttt{SameSite=Lax}) e todo o resto está na base de dados, pelo que qualquer instância de qualquer zona consegue servir qualquer cliente. Cada resposta leva os cabeçalhos \texttt{X-App-Node} e \texttt{X-Zone}, que permitem ver nas capturas e nos testes qual o nó que respondeu, e \texttt{Server-Timing: app;dur=...}, com o tempo gasto na aplicação. As respostas de \texttt{/api} levam \texttt{Cache-Control: no-store} e as de \texttt{/static} \texttt{public, max-age=3600}, o que indica ao \textit{edge} o que pode ou não guardar em cache. Se a base de dados falhar, a aplicação responde 503 com \texttt{\{"error":"state\_backend\_unavailable"\}} em vez de ficar pendurada.
+
+\vspace*{8pt}
+\hspace*{12pt}O acesso ao estado está isolado numa interface \texttt{Store} com duas implementações, escolhidas pela variável \texttt{STATE\_BACKEND}. A \texttt{RedisStore} guarda cada carrinho num \textit{hash} com tempo de vida e descobre o primário através das sentinelas. A \texttt{CockroachStore} usa duas tabelas SQL (\texttt{sessions} e \texttt{cart\_items}, com chave primária composta pela sessão e pelo artigo) e faz cada inserção com \texttt{INSERT ... ON CONFLICT DO UPDATE}, repetindo a transação em caso de conflito de serialização. Um pormenor relevante para a disponibilidade: cada ligação ao CockroachDB define \texttt{statement\_timeout} (2~s por omissão). Sem este limite, um pedido feito num nó que perdeu o quórum ficava à espera indefinidamente; com ele, a aplicação responde 503 ao fim de cerca de 2~s, o que permite ao \textit{edge} e ao cliente reagirem.
+
+\vspace*{8pt}
+\subsection{Topologia de duas zonas}
+
+\hspace*{12pt}O laboratório corre em Docker Compose (\texttt{app/docker-compose.yml}) e simula dois centros de dados, a zona A (172.16.1.0/24) e a zona B (172.16.2.0/24), ligados apenas por um contentor \texttt{wan} que faz de router entre as duas redes. As rotas entre zonas são instaladas em cada contentor pelo \textit{script} \texttt{scripts/app/zonas.sh}, para que todo o tráfego inter-zona passe obrigatoriamente pelo \texttt{wan}. É nas interfaces deste contentor que o \texttt{tc netem}~\cite{tc:netem} introduz o atraso inter-zona. A Figura~\ref{fig:app:topologia} mostra a topologia e a Tabela~\ref{tab:app:nos} lista os nós.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 6mm,
+  caixa/.style={draw, rounded corners=2pt, minimum width=2.3cm, minimum height=6mm, font=\scriptsize, align=center},
+  app/.style={caixa, fill=blue!8},
+  bd/.style={caixa, fill=orange!12},
+  rd/.style={caixa, fill=red!8},
+  zona/.style={draw, dashed, rounded corners=4pt, inner sep=6pt},
+  >=Stealth]
+  % zona A
+  \node[app] (a1) {app-a1 .1.21};
+  \node[app, below=of a1] (a2) {app-a2 .1.22};
+  \node[bd, below=of a2] (dba1) {db-a1 .1.31};
+  \node[rd, below=of dba1] (ra1) {redis-a1 .1.35\\(primário)};
+  \node[rd, below=of ra1] (sa1) {sentinel-a1 .1.36};
+  \node[zona, fit=(a1)(sa1), label=above:{\small Zona A -- 172.16.1.0/24}] (za) {};
+  % wan
+  \node[caixa, fill=gray!15, right=2.2cm of dba1, minimum width=1.8cm, minimum height=1.6cm] (wan) {wan\\.1.1 \,|\, .2.1\\[2pt]\texttt{tc netem}\\RTT 0--100 ms};
+  % zona B
+  \node[app, anchor=west] (b1) at ($(wan.east |- a1.west)+(2.2cm,0)$) {app-b1 .2.21};
+  \node[app, below=of b1] (b2) {app-b2 .2.22};
+  \node[bd, below=of b2] (dbb1) {db-b1 .2.31\\db-b2 .2.32};
+  \node[rd, below=of dbb1] (rb1) {redis-b1 .2.35\\(réplica)};
+  \node[rd, below=of rb1] (sb1) {sentinel-b1 .2.36\\sentinel-b2 .2.37};
+  \node[zona, fit=(b1)(sb1), label=above:{\small Zona B -- 172.16.2.0/24}] (zb) {};
+  \draw[<->, thick] (za.east |- wan) -- (wan.west);
+  \draw[<->, thick] (wan.east) -- (zb.west |- wan);
+\end{tikzpicture}
+\caption{Topologia do laboratório da camada de aplicação: duas zonas ligadas apenas pelo contentor \texttt{wan}}\label{fig:app:topologia}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Nós da camada de aplicação e estado}\label{tab:app:nos}
+\footnotesize
+\begin{tabular}{p{2.7cm} p{2.4cm} p{2.6cm} p{5.2cm}}
+\toprule
+Função & Zona A & Zona B & Observação \\
+\midrule
+Aplicação & app-a1, app-a2 & app-b1, app-b2 & portas 8011, 8012, 8021, 8022 no anfitrião \\
+CockroachDB v24.3.5 & db-a1 & db-b1, db-b2 & \texttt{--locality=}\allowbreak\texttt{region=zona-a|zona-b} \\
+Redis 7.4 & redis-a1 (primário) & redis-b1 (réplica) & replicação assíncrona \\
+Redis Sentinel & sentinel-a1 & sentinel-b1, sentinel-b2 & quórum 2, \texttt{down-after} 5000 ms \\
+Router inter-zona & \multicolumn{2}{l}{wan (172.16.1.1 / 172.16.2.1)} & \texttt{tc netem} nas duas interfaces \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\hspace*{12pt}A distribuição dos nós não é simétrica, e isso é intencional. Com dois centros de dados não existe uma colocação de três réplicas que tolere a perda de qualquer um deles: uma das zonas tem de ficar com a maioria. Escolheu-se a zona B, tanto para o CockroachDB (dois de três nós) como para as sentinelas (duas de três). A consequência, que as experiências confirmam, é que a perda da zona A é tolerada e a perda da zona B não o é para o CockroachDB. A alternativa real seria um terceiro local (uma terceira zona ou um árbitro), que fica fora do âmbito do laboratório. Cada aplicação liga-se primeiro aos nós da sua própria zona, tanto na lista de endereços do CockroachDB como na lista de sentinelas.
+
+\vspace*{8pt}
+\subsection{Convenção de atraso e localização do \textit{leaseholder}}
+
+\hspace*{12pt}Os níveis de atraso usados (0, 30, 60 e 100~ms) representam o RTT inter-zona. O \textit{script} \texttt{netem.sh} aplica metade do valor em cada sentido, nas duas interfaces do \texttt{wan}. Esta convenção foi proposta ao resto do grupo para que os números dos três capítulos sejam comparáveis.
+
+\vspace*{8pt}
+\hspace*{12pt}No CockroachDB, o \textit{leaseholder} fica por omissão onde o sistema decide, e essa decisão pode mudar durante uma experiência. A primeira série da Experiência~5.1 mostrou isso mesmo: a RTT de 100~ms, o regime mudou a meio (ver Secção~\ref{sec:app:res51}). Por isso a base de dados \texttt{cdn} é configurada com \texttt{lease\_preferences='[[+region=zona-b]]'}, ou seja, o \textit{leaseholder} fica na zona B, a zona com a maioria. Esta foi a opção escolhida depois de medir as duas alternativas: com o \textit{leaseholder} na zona A, as escritas feitas na zona B ficam mais lentas e a perda da zona A obriga a mover o \textit{lease}; com o \textit{leaseholder} na zona B, a coordenação e o quórum ficam no mesmo sítio e a zona B escreve sem atravessar a rede inter-zona.
+
+%======================================================================
+\vspace*{12pt}
+\section{Guião Laboratorial}\label{sec:app:guiao}
+\vspace*{10pt}
+
+\hspace*{12pt}Esta secção permite reproduzir todas as medições do capítulo. O guião assume Windows com Docker Desktop (motor WSL2) e Python 3.12, e é executado em Git Bash a partir da raiz do repositório. Foi testado num anfitrião com 24 CPUs e 16~GB atribuídos ao Docker. Os \textit{scripts} estão em \texttt{scripts/app/} e o seu papel está resumido no respetivo \texttt{README.md}.
+
+\vspace*{8pt}
+\subsection{Passo 1: levantar o ambiente}
+
+\begin{lstlisting}
+export PATH="$PATH:/c/Program Files/Docker/Docker/resources/bin"
+export PYTHON=python
+scripts/app/zonas.sh up        # build + 13 contentores + rotas + init + lease em B
+scripts/app/zonas.sh estado    # nos, papel de cada Redis, primario segundo o Sentinel
+\end{lstlisting}
+
+\hspace*{12pt}O comando \texttt{up} constrói as imagens, arranca os contentores, instala as rotas via \texttt{wan}, inicializa o \textit{cluster} CockroachDB e aplica a preferência de \textit{lease} na zona B. Para trocar de base de dados usa-se \texttt{STATE\_BACKEND=redis scripts/app/zonas.sh up}. O ambiente é destruído, incluindo os volumes, com \texttt{zonas.sh down}.
+
+\vspace*{8pt}
+\subsection{Passo 2: validar o contrato}
+
+\begin{lstlisting}
+python scripts/app/smoke_test.py http://localhost:8011 http://localhost:8021
+\end{lstlisting}
+
+\hspace*{12pt}O teste usa apenas a biblioteca padrão do Python. Verifica cada ponto de acesso e os cabeçalhos, e confirma que um carrinho criado em app-a1 é visto em app-b1 com o mesmo \textit{cookie}. Deve terminar com \texttt{TUDO OK}, com as duas bases de dados e com atraso 0 ou 60~ms.
+
+\vspace*{8pt}
+\subsection{Passo 3: atraso inter-zona}
+
+\begin{lstlisting}
+scripts/app/netem.sh set 60    # RTT 60 ms (30 ms em cada sentido)
+scripts/app/netem.sh rtt 20    # ping app-a1 -> db-b1, confirma o valor
+scripts/app/netem.sh off
+\end{lstlisting}
+
+\vspace*{8pt}
+\subsection{Passo 4: experiências}
+
+\begin{lstlisting}
+# Exp. 5.1 - atraso de replicacao A -> B (30 repeticoes por RTT)
+sh scripts/app/exp51.sh medir            # Redis e CockroachDB (lease livre)
+sh scripts/app/exp51.sh lease zona-b     # CockroachDB, leaseholder fixado em B
+sh scripts/app/exp51.sh lease zona-a     # CockroachDB, leaseholder fixado em A
+sh scripts/app/exp51.sh captura          # Cap05-01 (Redis, RTT 60, 5 escritas)
+sh scripts/app/exp51.sh resumo
+# Exp. 5.2 - latencia de escrita vs RTT: origem A/B, app/BD direta, lease A/B
+sh scripts/app/exp52.sh medir
+sh scripts/app/exp52.sh captura          # Cap05-02 (CockroachDB, RTT 60)
+sh scripts/app/exp52.sh analisar -v      # idas e voltas pela WAN por escrita
+sh scripts/app/exp52.sh resumo
+# Exp. 5.3 - queda de zona e particao (RTT 60, 3 corridas por combinacao)
+sh scripts/app/exp53.sh medir 3
+sh scripts/app/exp53.sh uma redis particao 1 DD-2627-Proj-Grp04-Cap05-03.pcapng
+sh scripts/app/exp53.sh resumo
+\end{lstlisting}
+
+\hspace*{12pt}Cada \textit{script} acrescenta uma linha por repetição a \texttt{logs/goncalo/MEDICOES.csv}. Os clientes de medição correm dentro das zonas, num contentor auxiliar com endereço .100, para que a latência medida inclua o caminho real pela rede inter-zona e não pelo anfitrião. Na Experiência~5.3, dois escritores (um em cada zona) fazem um POST a cada 50~ms durante 60~s, com limite de 3~s por pedido. A falha é injetada aos 10~s e reposta cerca de 30~s depois. Uma corrida só é considerada válida se a reposição for injetada entre +29 e +35~s após a falha e se cada escritor cobrir pelo menos 58~s; caso contrário, as linhas são marcadas como \texttt{5.3-invalida} e a corrida é repetida.
+
+\vspace*{8pt}
+\subsection{Passo 5: capturas Wireshark}
+
+\hspace*{12pt}As capturas são feitas com \texttt{dumpcap} num contentor com \texttt{--net host}, diretamente nas \textit{bridges} Docker das duas zonas, e cada \textit{script} de experiência trata disso. Os filtros de visualização úteis são:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Capturas da camada de aplicação e filtros de visualização}\label{tab:app:capturas}
+\footnotesize
+\begin{tabular}{p{3.3cm} p{3.9cm} p{5.9cm}}
+\toprule
+Ficheiro & Conteúdo & Filtro Wireshark \\
+\midrule
+\captura{05}{01} & Redis, RTT 60, 5 escritas em app-a1 e leitura em app-b1 & \texttt{tcp.port==8000 || (ip.src==172.16.1.35 \&\& ip.dst==172.16.2.35)} \\
+\captura{05}{02} & CockroachDB, RTT 60, 12 escritas nas 4 combinações origem/\textit{lease} & \texttt{tcp.port==26257 \&\& ip.src==172.16.1.0/24 \&\& ip.dst==172.16.2.0/24} \\
+\captura{05}{03} & Redis, partição (corrida 1), cabeçalhos truncados a 200 B & \texttt{tcp.port==26379 || tcp.port==6379} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\hspace*{12pt}Para ver o HTTP na porta 8000 é preciso usar ``Decode As\ldots{} HTTP''. Como a mesma captura junta duas interfaces e o mesmo segmento passa nas duas \textit{bridges}, o Wireshark marca algumas cópias como \texttt{TCP Retransmission} ou \texttt{Spurious Retransmission}; não são retransmissões reais, e convém filtrar por \texttt{frame.interface\_id} quando se medem intervalos.
+
+%======================================================================
+\vspace*{12pt}
+\section{Resultados e Discussão}\label{sec:app:resultados}
+\vspace*{10pt}
+
+\hspace*{12pt}Os valores apresentados são medianas de 30 repetições por ponto, salvo indicação em contrário. Os dados em bruto, com data, variante e observações de cada repetição, estão em \texttt{logs/goncalo/MEDICOES.csv}.
+
+\vspace*{8pt}
+\subsection{Calibração do atraso}
+
+\hspace*{12pt}Antes das experiências verificou-se que o \texttt{netem} produz o RTT pretendido, medindo com \texttt{ping} de app-a1 para db-b1 (Tabela~\ref{tab:app:calib}). O erro é inferior a 0,3~ms em todos os níveis e o atraso de base sem \texttt{netem} é desprezável. Com \textit{jitter} de 5~ms e 1\% de perda, a média mantém-se, mas o desvio sobe para 7,714~ms e a perda observada foi de 2\% numa amostra pequena; estas condições não foram usadas nas experiências seguintes, que usam atraso fixo para isolar o efeito do RTT.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Calibração do \texttt{netem}: RTT pretendido e RTT médio medido}\label{tab:app:calib}
+\begin{tabular}{l r}
+\toprule
+RTT pretendido & RTT médio medido (ms) \\
+\midrule
+0 ms & 0,087 \\
+30 ms & 30,178 \\
+60 ms & 60,282 \\
+100 ms & 100,168 \\
+60 ms, \textit{jitter} 5 ms, perda 1\% & 59,301 (mdev 7,714; perda 2\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\vspace*{8pt}
+\subsection{Experiência 5.1: atraso de replicação entre zonas}\label{sec:app:res51}
+
+\hspace*{12pt}O cliente faz um POST em app-a1 (zona A) e, logo após a confirmação, lê o carrinho em app-b1 (zona B) repetidamente até a escrita aparecer. Mede-se a latência de escrita (do envio do POST à confirmação) e o atraso até a zona B ver a escrita, contado desde a confirmação até ao fim da primeira leitura que a contém. Este atraso é um limite superior, porque inclui a duração da própria leitura. Na variante Redis, app-b1 lê da réplica local redis-b1, e as escritas vão sempre para o primário redis-a1.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Exp. 5.1: atraso até a zona B ver a escrita / latência de escrita (mediana, ms)}\label{tab:app:exp51}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l r r r r}
+\toprule
+Variante & RTT 0 & RTT 30 & RTT 60 & RTT 100 \\
+\midrule
+Redis & 1,423 / 2,219 & 15,194 / 2,006 & 30,264 / 1,893 & 50,272 / 1,879 \\
+CockroachDB, \textit{lease} em B & 2,671 / 9,084 & 2,866 / 130,394 & 2,842 / 250,434 & 2,991 / 411,072 \\
+CockroachDB, \textit{lease} em A & 2,925 / 7,496 & 33,941 / 68,445 & 63,853 / 128,094 & 104,011 / 207,961 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\hspace*{12pt}No Redis, a latência de escrita não depende do RTT (cerca de 2~ms), porque o primário está na zona A e responde antes de replicar. O atraso até a zona B ver a escrita é cerca de metade do RTT (15, 30 e 50~ms), que é o tempo de ida do comando de replicação; o percentil 95 foi de 2,188, 16,112, 30,942 e 50,694~ms, o que mostra uma dispersão pequena. A captura \captura{05}{01} confirma-o ao nível dos pacotes: em cada uma das cinco escritas, o comando \texttt{MULTI}/\texttt{HINCRBY} chega a redis-a1 e cerca de 30~ms depois o mesmo comando aparece na \textit{bridge} da zona B, no canal de replicação de 172.16.1.35 para 172.16.2.35. Por exemplo, na primeira escrita, o \texttt{HINCRBY} é visto a +2874,7~ms e a réplica recebe-o a +2904,9~ms. Durante essa janela, uma leitura na zona B devolve um carrinho desatualizado. É a consistência eventual na prática~\cite{app:vogels2009}.
+
+\vspace*{8pt}
+\hspace*{12pt}No CockroachDB, a escrita foi visível na zona B logo na primeira leitura nas 360 medições, nas três variantes de \textit{lease}. No Redis, com RTT acima de 0, o cliente teve de fazer várias leituras até ver a escrita: entre 8 e 18 a RTT 30~ms, entre 22 e 37 a RTT 60~ms e entre 47 e 60 a RTT 100~ms. Todas as leituras antes da última devolveram um carrinho desatualizado. A consistência do CockroachDB tem, porém, um custo: o custo passa para a latência de escrita, que cresce linearmente com o RTT. Com o \textit{lease} em B, uma escrita feita na zona A custa cerca de quatro RTT (130, 250 e 411~ms), porque o coordenador e o quórum estão na outra zona. Com o \textit{lease} em A, a escrita em A custa cerca de dois RTT, mas a leitura em B passa a ter de ir buscar o valor ao \textit{leaseholder} em A, pagando um RTT (34, 64 e 104~ms). A consistência forte não elimina a distância: só decide quem paga por ela.
+
+\vspace*{8pt}
+\hspace*{12pt}A primeira série, sem \textit{lease} fixado, mostrou porque é que a fixação é necessária. A RTT de 100~ms, nas repetições 1 a 6 a escrita custava 409--422~ms e a leitura cerca de 3~ms (comportamento de \textit{lease} em B); a partir da repetição 8 a escrita passou para 209--215~ms e a leitura para 103--105~ms (comportamento de \textit{lease} em A). A repetição 7 foi a transição (511,6~ms de escrita). No fim confirmou-se que o \textit{leaseholder} estava na zona A: o CockroachDB tinha-o movido para perto da origem das escritas. Uma medição com o \textit{lease} a mudar de sítio a meio não é reprodutível, e por isso as séries seguintes fixam-no.
+
+\vspace*{8pt}
+\hspace*{12pt}Estes resultados confirmam H1, com uma nuance: no CockroachDB, a visibilidade imediata na zona B só acontece com o \textit{leaseholder} em B. Com o \textit{lease} em A, a leitura em B é sempre consistente, mas demora um RTT.
+
+\vspace*{8pt}
+\subsection{Experiência 5.2: latência de escrita em função do RTT}
+
+\hspace*{12pt}Esta experiência isola a latência de escrita, medida a partir de cada zona, a dois níveis: através da aplicação (POST) e diretamente na base de dados. No nível ``BD direta'', usa-se um \texttt{HINCRBY} no primário Redis ou um \texttt{INSERT ... ON CONFLICT} em modo \textit{autocommit} no nó CockroachDB da zona de origem.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Exp. 5.2: latência de escrita, aplicação / BD direta (mediana, ms)}\label{tab:app:exp52}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l r r r r}
+\toprule
+Variante & RTT 0 & RTT 30 & RTT 60 & RTT 100 \\
+\midrule
+Redis, origem A & 2,097 / 0,416 & 2,154 / 0,275 & 2,337 / 0,306 & 2,673 / 0,296 \\
+Redis, origem B & 2,627 / 0,377 & 32,912 / 30,611 & 63,265 / 60,561 & 103,246 / 100,597 \\
+CRDB \textit{lease} B, origem A & 9,938 / 5,635 & 132,924 / 65,839 & 252,736 / 126,188 & 412,208 / 205,377 \\
+CRDB \textit{lease} B, origem B & 9,859 / 4,511 & 8,192 / 4,435 & 9,894 / 3,872 & 7,165 / 3,594 \\
+CRDB \textit{lease} A, origem A & 7,730 / 4,188 & 68,549 / 33,648 & 129,672 / 64,007 & 209,721 / 103,963 \\
+CRDB \textit{lease} A, origem B & 9,283 / 4,590 & 163,257 / 95,979 & 314,445 / 187,045 & 512,891 / 305,746 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\hspace*{12pt}Dividindo o acréscimo de latência pelo RTT, obtém-se o número de idas e voltas inter-zona de cada variante (Tabela~\ref{tab:app:rtts}). Os valores são números inteiros quase exatos, o que mostra que o RTT inter-zona domina completamente o custo de uma escrita: o processamento local fica abaixo dos 10~ms.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Exp. 5.2: idas e voltas inter-zona por escrita}\label{tab:app:rtts}
+\begin{tabular}{l c c}
+\toprule
+Variante & Aplicação & BD direta \\
+\midrule
+Redis, origem A & 0 & 0 \\
+Redis, origem B & 1 & 1 \\
+CRDB \textit{lease} B, origem A & 4 & 2 \\
+CRDB \textit{lease} B, origem B & 0 & 0 \\
+CRDB \textit{lease} A, origem A & 2 & 1 \\
+CRDB \textit{lease} A, origem B & 5 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\hspace*{12pt}As contagens explicam-se pelo protocolo. Há duas fontes de idas e voltas inter-zona: os pedidos que o nó de entrada (o nó CockroachDB da zona de origem) faz ao \textit{leaseholder}, quando este está na outra zona, e as rondas de consenso Raft, quando a maioria não está na zona do \textit{leaseholder}. Com \textit{lease} B e origem B, as duas fontes são locais e o custo é zero. Com \textit{lease} A e origem A, só o consenso atravessa a rede, porque a maioria está em B (1 RTT na escrita direta). Com \textit{lease} B e origem A, só os pedidos ao \textit{leaseholder} atravessam a rede (2 RTT na escrita direta). Com \textit{lease} A e origem B, atravessam as duas (3 RTT). Na aplicação os valores são maiores porque cada POST executa uma transação explícita com a inserção, a leitura do carrinho atualizado e o \textit{commit}, e cada passo é um pedido separado ao \textit{leaseholder}. A soma não é sempre exata (no último caso seria de esperar mais do que 5), porque o CockroachDB sobrepõe a replicação de uma escrita com os pedidos seguintes da mesma transação~\cite{app:taft2020}.
+
+\vspace*{8pt}
+\hspace*{12pt}A captura \captura{05}{02} (RTT 60, porta 26257, três escritas em cada combinação) confirma as contagens ao nível dos pacotes. O \textit{script} \texttt{analisar\_cap52.py} identifica, para cada escrita, as trocas pedido/resposta entre zonas comuns a todas as repetições, e encontra 4, 0, 2 e 5 idas e voltas para as combinações \textit{lease} B/origem A, \textit{lease} B/origem B, \textit{lease} A/origem A e \textit{lease} A/origem B, exatamente o que a latência indicava. Com \textit{lease} B e origem A, por exemplo, as quatro trocas começam a +32,2, +93,4, +155,3 e +217,3~ms do início do pedido, espaçadas de um RTT. Com \textit{lease} B e origem B não há nenhuma troca síncrona entre zonas: só aparece depois uma mensagem assíncrona de cerca de 887~B de B para A, a replicação Raft para o seguidor da zona A, que não atrasa a resposta.
+
+\vspace*{8pt}
+\hspace*{12pt}Em termos de PACELC, a Tabela~\ref{tab:app:exp52} é o ``E'': mesmo sem falhas, a consistência forte custa entre 2 e 5 RTT por escrita feita fora da zona favorecida, enquanto o Redis custa no máximo 1 RTT (quando a aplicação está na zona sem o primário). Para a arquitetura global, a conclusão é que o \textit{edge} deve encaminhar as escritas para a zona do \textit{leaseholder} sempre que possível. Com o \textit{lease} em B, uma escrita na zona B custa menos de 10~ms em qualquer RTT.
+
+\vspace*{8pt}
+\subsection{Experiência 5.3: queda de zona e partição}
+
+\hspace*{12pt}Com RTT 60~ms e dois escritores ativos (um em cada zona), foram injetadas três falhas: a queda completa da zona A (\texttt{docker kill} de todos os contentores da zona), a queda completa da zona B e uma partição (a interface do \texttt{wan} virada para a zona A é desligada, ficando todos os nós vivos). A indisponibilidade é o maior intervalo entre duas escritas confirmadas que contenha falhas pelo meio. Os dados perdidos são as escritas confirmadas ao cliente que não existem no estado final. A Tabela~\ref{tab:app:exp53} apresenta o intervalo observado nas três corridas válidas de cada combinação.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Exp. 5.3: indisponibilidade por escritor e escritas confirmadas perdidas (3 corridas válidas, RTT 60)}\label{tab:app:exp53}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l l r r r}
+\toprule
+Base de dados & Falha & Escritor A (s) & Escritor B (s) & Perdidas \\
+\midrule
+Redis & queda da zona A & 33,0--33,5 & 6,1--7,3 & 0 \\
+Redis & queda da zona B & 0 & 35,5--36,6 & 0 \\
+Redis & partição & 0 & 7,0--7,1 & 821--829 (escritor A) \\
+CockroachDB, \textit{lease} B & queda da zona A & 38,6--38,8 & 0 & 0 \\
+CockroachDB, \textit{lease} B & queda da zona B & 38,0--40,3 & 36,0--40,0 & 0 \\
+CockroachDB, \textit{lease} B & partição & 32,3--32,5 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\hspace*{12pt}Nas quedas de zona, o escritor da zona que caiu fica sem aplicação a que se ligar até a zona ser reposta, pelo que a sua indisponibilidade (33--40~s) é dominada pela duração da falha (cerca de 30~s) mais o arranque dos contentores. Isto é o que acontece sem o \textit{failover} das outras camadas. No sistema completo, o \textit{anycast} e o \textit{edge} enviariam esse cliente para a zona sobrevivente, e é isso que se testa no Capítulo~\ref{cap:integracao}. Os resultados interessantes desta camada são os do escritor da zona que sobrevive:
+
+\begin{itemize}
+    \item Redis, queda da zona A: o escritor B fica 6,1--7,3~s sem conseguir escrever, que é o tempo do Sentinel (5~s de \texttt{down-after-milliseconds} mais a eleição e a promoção de redis-b1). Depois, a zona B continua a funcionar sozinha.
+    \item Redis, queda da zona B: o escritor A nunca falha, porque o primário está em A e a perda da réplica não interrompe as escritas.
+    \item CockroachDB, queda da zona A: o escritor B nunca falha. A zona B tem a maioria (dois de três nós) e o \textit{leaseholder}, por isso continua a ter quórum sem qualquer eleição visível para o cliente.
+    \item CockroachDB, queda da zona B: o único nó que resta, na zona A, não tem quórum e recusa escritas. O escritor A fica indisponível durante 38,0--40,3~s, até a zona B regressar. É o custo de concentrar a maioria em B.
+\end{itemize}
+
+\hspace*{12pt}A partição é o caso que separa as duas famílias. No CockroachDB, o lado A (minoritário) deixa de conseguir escrever: o escritor A recebe 503 ao fim dos 2~s do \texttt{statement\_timeout} e fica indisponível durante 32,3--32,5~s, enquanto o escritor B nunca falha. Nenhuma escrita confirmada se perde. É o comportamento CP, exatamente como previsto em H3.
+
+\vspace*{8pt}
+\hspace*{12pt}No Redis, o lado A nunca deixa de escrever. As sentinelas da zona B (duas de três, o quórum) deixam de ver redis-a1, promovem redis-b1 ao fim de cerca de 7~s, e o escritor B volta a conseguir escrever. Durante o resto da partição existem dois primários, um em cada zona: um \textit{split-brain}. Quando a rede é reposta, a sentinela da zona A aprende a nova configuração, redis-a1 é reconfigurado como réplica de redis-b1 e descarta tudo o que recebeu entretanto. Perderam-se 827, 829 e 821 escritas que tinham sido confirmadas ao cliente, entre 97,9\% e 99,0\% das escritas confirmadas ao escritor A durante a partição. Destas, 216 a 225 foram até confirmadas depois de a rede ter sido reposta, e a última escrita perdida foi confirmada cerca de 10,8--11,2~s após a reposição, que é o tempo que o primário antigo demorou a ser despromovido. A captura \captura{05}{03} (corrida 1) mostra esta sequência com precisão. A partição começa a +12,2~s do início da captura. A +18,4~s, ou seja, 6,2~s depois, sentinel-b1 (172.16.2.36) envia a redis-b1 a transação \texttt{MULTI}, \texttt{SLAVEOF NO ONE}, \texttt{CONFIG REWRITE}, \texttt{CLIENT KILL}, que o promove a primário. Até à reposição, a +42,8~s, os pedidos do escritor A continuam a chegar a redis-a1 (172.16.1.35). Só a +53,9~s, 11,1~s depois da reposição, sentinel-a1 envia a redis-a1 \texttt{SLAVEOF 172.16.2.35 6379}. A +54,1~s, redis-a1 tenta continuar a replicação com \texttt{PSYNC}, e o novo primário responde \texttt{FULLRESYNC}: o histórico de redis-a1 divergiu e é substituído pelo de redis-b1. É neste momento que as escritas confirmadas no lado A desaparecem.
+
+\vspace*{8pt}
+\hspace*{12pt}Este resultado refuta H2 tal como foi formulada. Matar o primário Redis (queda da zona A) não perdeu escritas, porque com o RTT de 60~ms o atraso de replicação (cerca de 30~ms) é muito menor do que o intervalo entre escritas e a réplica já tinha recebido tudo. A perda observada veio da partição, ou seja, do \textit{split-brain} descrito na documentação do Sentinel~\cite{app:redissentinel}, e foi três ordens de grandeza maior do que a janela de replicação faria esperar. As opções \texttt{min-replicas-to-write} e \texttt{min-replicas-max-lag}~\cite{app:redisrepl} teriam limitado esta perda aos segundos anteriores à recusa, transformando o lado A num lado indisponível, isto é, aproximando o Redis do comportamento CP.
+
+\vspace*{8pt}
+\hspace*{12pt}Vale a pena notar o débito. Com o CockroachDB, o escritor A completou apenas cerca de 100 escritas em 60~s (por exemplo, 111 a 112 na partição), contra cerca de 1200 do escritor B. Cada escrita da zona A custa cerca de 250~ms (quatro RTT), e o escritor espera pela resposta antes de enviar a seguinte. A disponibilidade não é a única medida que conta: o lado sem o \textit{leaseholder} fica disponível, mas lento.
+
+\vspace*{8pt}
+\subsection{Validade e limitações}
+
+\hspace*{12pt}Em 5 das 23 corridas da Experiência~5.3, o Docker Desktop bloqueou durante a corrida: os escritores pararam antes dos 58~s ou a reposição foi injetada muito depois do previsto (num caso, +909,7~s). Estas corridas estão no ficheiro de medições com a marca \texttt{5.3-invalida}, oito marcadas manualmente e duas pela validação automática acrescentada depois, e foram repetidas. Os dados em bruto de todas as corridas foram mantidos em \texttt{logs/goncalo/exp53/}. Ocasionalmente, uma escrita foi aplicada sem que o cliente recebesse a confirmação, porque o pedido expirou antes da resposta. Estas escritas não contam como perdidas, mas mostram que um cliente que repita pedidos expirados precisa de operações idempotentes.
+
+\vspace*{8pt}
+\hspace*{12pt}Outras limitações a ter presentes: as duas zonas partilham o mesmo anfitrião, pelo que não há falhas independentes de \textit{hardware}; o atraso é fixo e sem perda, mais regular do que uma rede real; cada combinação da Experiência~5.3 tem três corridas válidas, o que chega para mostrar o comportamento, mas não para estimar distribuições; e foram usadas as configurações por omissão do Sentinel e do CockroachDB, com exceção da preferência de \textit{lease}.
+
+\vspace*{8pt}
+\subsection{Síntese e implicações para a integração}
+
+\hspace*{12pt}As três experiências mostram as duas metades do PACELC no mesmo laboratório. Sem falhas, o Redis é rápido e eventualmente consistente, e o CockroachDB é consistente e paga a distância em RTT, numa quantidade que depende de onde está o \textit{leaseholder}. Durante uma partição, o CockroachDB sacrifica a disponibilidade do lado minoritário e não perde dados, e o Redis mantém os dois lados disponíveis e perde quase tudo o que o lado minoritário escreveu. Para um carrinho de compras, perder centenas de escritas confirmadas é inaceitável, e por isso o CockroachDB, com o \textit{leaseholder} na zona B, é a base de dados usada na integração. Para o Capítulo~\ref{cap:integracao}, isto implica três coisas: o \textit{edge} deve preferir a zona B para pedidos que escrevem estado; a perda da zona A é transparente para esta camada; e a perda da zona B torna o estado indisponível para escrita até a zona regressar, um limite que só um terceiro local resolveria.
