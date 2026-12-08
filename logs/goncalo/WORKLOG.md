@@ -6,6 +6,19 @@
 ---
 
 ### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** Verificação das Fases 1 e 2 antes do GN2-4 (pedida pelo Gonçalo)
+- **Objetivo:** Confirmar que tudo o que foi feito está correto e é reproduzível antes de escrever o Capítulo 5.
+- **Validação / Resultado:**
+  - Git: branch `goncalo` igual a `origin/goncalo`, sem alterações por enviar; nenhum ficheiro fora da camada do Gonçalo alterado face à `main`; `.sh` guardados com LF.
+  - `MEDICOES.csv`: 14 colunas em todas as linhas, sem duplicados, latências numéricas; contagens coerentes (5.1: 125 Redis = 120 + 5 captura, 360 CockroachDB; 5.2: 480 Redis = 16 × 30, 972 CockroachDB = 32 × 30 + 12 captura; 5.3: 36 válidas + 10 inválidas marcadas; 5 calibração).
+  - Capturas `Cap05-01/02/03`: pcapng válidos (1746 / 12 k / 31 k pacotes), referenciados no CSV.
+  - Reprodutibilidade: `zonas.sh down` + `zonas.sh up` do zero → 13 contentores, 3 nós CockroachDB vivos, primário Redis em A, lease por omissão em `zona-b` (tabelas novas criadas pela app foram para B em ~2 s).
+  - Contrato: `smoke_test.py` "TUDO OK" nos 4 nós com `cockroach` e com `redis`, com RTT 0 e 60 ms; GN1-5 (curl direto a `:8000` de dentro da Zona A) "TUDO OK"; `netem.sh set 60` → RTT médio 60,368 ms; Zona A isolada → `POST` devolve `503` em 2,04 s.
+  - Ambiente: Python 3.12 no PATH; Docker com 16 GB e 24 CPUs, contentores < 1,1 GB no total (os bloqueios da Exp. 5.3 não foram falta de memória).
+- **Correções feitas:** `app/ESCOLHA_BD.md` — estado das hipóteses H1–H3 depois das medições (H2 refutada na forma enunciada: a perda no Redis veio da partição, não da queda do primário); `app/README.md` — documentada `COCKROACH_STATEMENT_TIMEOUT_S`.
+- **Próximo passo:** GN2-4 — Capítulo 5.
+
+### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN2-3 (Exp. 5.3) + decisão do lease
 - **Decisão do Gonçalo:** *leaseholder* do CockroachDB na **Zona B** para a integração (registado em `app/ESCOLHA_BD.md`, secção 5.1; `zonas.sh up` passa a aplicar `lease_preferences = '[[+region=zona-b]]'` à base de dados `cdn`).
 - **Objetivo:** Queda de uma zona com escritores contínuos nas duas zonas (POST a cada 50 ms, 60 s, sessão própria; falha aos 10 s, recuperação aos ~40 s), RTT 60 ms. Falhas: `queda-A` / `queda-B` (`docker kill` a todos os contentores da zona) e `particao` (interface da Zona A do `wan` em baixo: as duas zonas vivas e isoladas). Redis (lê do primário) e CockroachDB (lease em B). 3 repetições. No fim compara-se o carrinho de cada sessão com as escritas confirmadas (HTTP 201).

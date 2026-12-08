@@ -31,6 +31,7 @@ FastAPI + Uvicorn na porta `8000`. Ficheiros:
 | `REDIS_READ_URL` | `redis://redis-b1:6379/0` | Opcional: ler da réplica local (Exp. 5.1) |
 | `COCKROACH_DSN` | `postgresql://root@db-a1:26257,db-b1:26257,db-b2:26257/defaultdb?sslmode=disable` | Vários hosts: tenta o seguinte se um falhar |
 | `COCKROACH_DATABASE` | `cdn` | Criada automaticamente |
+| `COCKROACH_STATEMENT_TIMEOUT_S` | `2` | Limite por instrução: sem quórum a app responde `503` em ~2 s em vez de ficar pendurada |
 | `SESSION_TTL_S` | `86400` | Validade da sessão no Redis |
 
 ### Comportamento a saber explicar

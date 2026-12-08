@@ -115,6 +115,12 @@ Hipóteses a confirmar ou refutar pelas medições (não são resultados):
 - H2: no Redis, matar o primário logo após uma rajada de escritas pode perder as escritas ainda não replicadas; no CockroachDB nenhuma escrita confirmada se perde.
 - H3: no CockroachDB, a zona minoritária fica indisponível para escrita durante a partição.
 
+### 6.1 Estado das hipóteses depois das medições (2026-12-08)
+Valores em `logs/goncalo/MEDICOES.csv`; resumo em `logs/goncalo/WORKLOG.md`.
+- **H1 — confirmada, com uma precisão.** CockroachDB: a escrita cresce em múltiplos inteiros do RTT (0 a 5 RTT, conforme a zona de origem e a posição do *leaseholder*; Exp. 5.2 e captura `Cap05-02`). Redis: a escrita é quase constante **só quando parte da zona do primário**; a partir da outra zona paga 1 RTT (o pedido tem de ir ao primário).
+- **H2 — refutada na forma enunciada.** Matar a zona do primário Redis (`queda-A`) não perdeu escritas confirmadas (0 nas 3 corridas): a replicação já tinha saído antes do `kill`. A perda aconteceu na **partição** (*split-brain*): o primário antigo, isolado, continuou a confirmar escritas, e 97,9–99,0 % das que confirmou durante a partição perderam-se, mais 216–225 confirmadas nos ~11 s depois de a rede voltar. CockroachDB: 0 escritas confirmadas perdidas em todos os cenários (confirmada).
+- **H3 — confirmada.** Na partição, a Zona A (1 de 3 nós) ficou 32,3–32,5 s sem escrever (a app respondeu `503`), enquanto a Zona B (maioria) não teve nenhuma falha.
+
 ---
 
 ## 7. Próximo passo
