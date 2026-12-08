@@ -153,11 +153,21 @@ class CockroachStore(Store):
             conn.execute(f'CREATE DATABASE IF NOT EXISTS "{database}"')
 
         # 2) Pool de ligações à base de dados da app.
+        # statement_timeout: sem quórum (ex.: zona isolada), uma instrução ficaria pendurada
+        # indefinidamente; com o limite, a app responde 503 depressa, como pede o contrato.
+        stmt_timeout_ms = int(float(os.getenv("COCKROACH_STATEMENT_TIMEOUT_S", "2")) * 1000)
+
+        def configurar(conn):
+            conn.autocommit = True
+            conn.execute(f"SET statement_timeout = {stmt_timeout_ms}")
+            conn.autocommit = False
+
         self.pool = ConnectionPool(
             make_conninfo(dsn, dbname=database, connect_timeout=timeout),
             min_size=1,
             max_size=int(os.getenv("COCKROACH_POOL_MAX", "10")),
             check=ConnectionPool.check_connection,
+            configure=configurar,
             timeout=timeout,
             open=True,
         )

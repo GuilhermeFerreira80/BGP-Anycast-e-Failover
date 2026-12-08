@@ -5,6 +5,30 @@
 
 ---
 
+### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-3 (Exp. 5.3) + decisão do lease
+- **Decisão do Gonçalo:** *leaseholder* do CockroachDB na **Zona B** para a integração (registado em `app/ESCOLHA_BD.md`, secção 5.1; `zonas.sh up` passa a aplicar `lease_preferences = '[[+region=zona-b]]'` à base de dados `cdn`).
+- **Objetivo:** Queda de uma zona com escritores contínuos nas duas zonas (POST a cada 50 ms, 60 s, sessão própria; falha aos 10 s, recuperação aos ~40 s), RTT 60 ms. Falhas: `queda-A` / `queda-B` (`docker kill` a todos os contentores da zona) e `particao` (interface da Zona A do `wan` em baixo: as duas zonas vivas e isoladas). Redis (lê do primário) e CockroachDB (lease em B). 3 repetições. No fim compara-se o carrinho de cada sessão com as escritas confirmadas (HTTP 201).
+- **Ficheiros alterados:** `scripts/app/{exp53.sh,exp53_escritor.py,exp53_analisar.py}` (novos), `scripts/app/lib_exp.sh` (backend redis "primario"), `app/service/stores.py` (`statement_timeout` 2 s no CockroachDB: sem quórum a app responde 503 em vez de ficar pendurada), `app/wan/Dockerfile` (+ `coreutils`, para `date +%s.%N`), `scripts/app/zonas.sh` (lease em B por omissão), `app/ESCOLHA_BD.md`, `scripts/app/README.md`, `logs/goncalo/MEDICOES.csv` (+46 linhas: 36 válidas + 10 inválidas marcadas), `logs/goncalo/exp53/` (dados brutos), `capturas/DD-2627-Proj-Grp04-Cap05-03.pcapng`.
+- **Problemas do ambiente (não do sistema medido):**
+  1. Em 5 de 23 corridas o Docker Desktop bloqueou a meio: escritores pararam antes dos 60 s e/ou a recuperação foi injetada tarde (até +909,7 s). Corridas marcadas `exp=5.3-invalida` com o motivo (dados brutos mantidos) e repetidas (`r2b`, `r3b`, `r3bb`). A análise passou a validar cada corrida automaticamente.
+  2. Depois das quedas/partições das corridas Redis, o `db-a1` ficou ~25 min fora do cluster CockroachDB apesar de a rede estar reposta; voltou com `docker restart`. A preparação de cada corrida CockroachDB passou a verificar os 3 nós vivos e a reiniciá-los se preciso (antes da corrida, nunca durante).
+  3. As corridas CockroachDB também derrubam o Redis (o Sentinel corre sempre): a reposição do primário Redis em `redis-a1` passou a esperar até 240 s.
+- **Validação / Resultado (18 corridas válidas; indisponibilidade = maior intervalo entre escritas confirmadas com falhas pelo meio):**
+
+  | Base | Falha | Escritor A | Escritor B | Escritas confirmadas perdidas |
+  |---|---|---|---|---|
+  | Redis | queda-A | 33,0–33,5 s (zona em baixo) | 6,1–7,3 s (failover Sentinel) | 0 |
+  | Redis | queda-B | 0 s | 35,5–36,6 s (zona em baixo) | 0 |
+  | Redis | particao | **0 s (nunca falhou)** | 7,0–7,1 s | **A: 827 / 829 / 821** (97,9–99,0 % das confirmadas durante a partição; 216–225 delas **depois** de a rede voltar, até ~11 s, enquanto o primário antigo ainda não tinha sido rebaixado) |
+  | CRDB lease B | queda-A | 38,6–38,8 s (zona em baixo) | **0 s** | 0 |
+  | CRDB lease B | queda-B | 38,0–40,3 s (sem quórum) | 36,0–40,0 s (zona em baixo) | 0 |
+  | CRDB lease B | particao | 32,3–32,5 s (minoria sem quórum: 503) | **0 s** | 0 |
+
+  Nota: no CockroachDB o escritor A só faz ~100 escritas em 60 s porque cada escrita a partir de A custa ~4 RTT com o lease em B (Exp. 5.2). Observadas 1 escrita "aplicada sem confirmação" em algumas corridas (timeout no cliente, mas a escrita ficou na base de dados): resultado ambíguo, sem perda.
+- **Captura `Cap05-03`:** Redis, partição, r1 (a corrida com *split-brain*), duas *bridges*, portas 8000/6379/26379, `-s 200` (5,2 MB).
+- **Próximo passo:** GN2-4 — escrever o Capítulo 5 com os resultados das Exp. 5.1–5.3.
+
 ### 2026-12-07 19:00 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN2-2 (Exp. 5.2)
 - **Objetivo:** Latência de escrita em função do RTT entre zonas (0/30/60/100 ms), para Redis (assíncrono) e CockroachDB (consenso) com o *leaseholder* fixado em B e em A, escrevendo a partir da Zona A e da Zona B, a dois níveis: pela app (`POST /api/cart/items`) e diretamente na base de dados (Redis `HINCRBY` no primário; CockroachDB um `INSERT ... ON CONFLICT` em autocommit no nó da zona de origem). 30 repetições por combinação (48 combinações).

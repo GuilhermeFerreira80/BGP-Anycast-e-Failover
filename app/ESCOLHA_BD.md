@@ -89,6 +89,17 @@ Com só 2 zonas, uma maioria não pode ficar "ao meio": **a zona que tiver a mai
 - Consequência a demonstrar na Exp. 5.3: se cair a **Zona B**, a Zona A fica **sem quórum** e recusa escritas (CockroachDB) — é o CAP na prática, não um defeito da montagem.
 - Alternativa a discutir no relatório: uma terceira zona só com um nó "árbitro" resolveria a assimetria, mas sai do contrato de 2 zonas.
 
+### 5.1 Posição do *leaseholder* (decisão do grupo, 2026-12-08)
+
+O *leaseholder* de cada *range* serve as leituras consistentes e coordena as escritas. Medido nas Exp. 5.1 e 5.2 (RTT 60 ms, escrita pela app):
+
+| Lease em | Escrita a partir de A | Escrita a partir de B | Leitura em B |
+|---|---|---|---|
+| Zona B | ≈ 4 RTT (252,7 ms) | ≈ 0 RTT (9,9 ms) | local (~3 ms) |
+| Zona A | ≈ 2 RTT (129,7 ms) | ≈ 5 RTT (314,4 ms) | ≈ 1 RTT |
+
+**Decisão: lease na Zona B** (`lease_preferences = '[[+region=zona-b]]'`), coerente com a maioria dos nós na Zona B: quando a Zona A cai (Exp. 6.1), o lease e o quórum já estão na Zona B, sem esperar pela transferência do lease. Custo assumido: em funcionamento normal, as escritas feitas a partir da Zona A pagam ~4 RTT. Sem preferência fixada, o CockroachDB pode mover o lease sozinho (observado na Exp. 5.1, RTT 100 ms).
+
 ---
 
 ## 6. Ligação às experiências (Fase 2)

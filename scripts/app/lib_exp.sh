@@ -15,9 +15,12 @@ netem_rtt() {  # netem_rtt <rtt_ms> : 0 remove o netem
   else sh "$ROOT/scripts/app/netem.sh" set "$1" >/dev/null; fi
 }
 
-backend() {  # backend redis|cockroach : recria as apps com esse backend e repõe as rotas
-  echo ">> backend $1"
-  if [ "$1" = redis ]; then
+backend() {  # backend redis|cockroach [primario] : recria as apps com esse backend e repõe as rotas
+  # Redis: por omissão a Zona B lê da réplica local; com "primario" lê do primário (Exp. 5.3).
+  echo ">> backend $1 ${2:-}"
+  if [ "$1" = redis ] && [ "${2:-}" = primario ]; then
+    STATE_BACKEND=redis $COMPOSE up -d app-a1 app-a2 app-b1 app-b2 >/dev/null 2>&1
+  elif [ "$1" = redis ]; then
     STATE_BACKEND=redis REDIS_READ_URL_B=redis://172.16.2.35:6379/0 \
       $COMPOSE up -d app-a1 app-a2 app-b1 app-b2 >/dev/null 2>&1
   else

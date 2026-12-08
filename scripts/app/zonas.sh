@@ -46,6 +46,14 @@ init_crdb() {
   echo "  $out"
 }
 
+lease_b() {
+  # Decisão do grupo (app/ESCOLHA_BD.md, 5.1): leaseholder na Zona B, junto da maioria dos nós.
+  # Fica ao nível da base de dados cdn (as tabelas herdam, salvo configuração própria).
+  docker exec db-b1 ./cockroach sql --insecure --host=172.16.2.31 -e \
+    "CREATE DATABASE IF NOT EXISTS cdn; ALTER DATABASE cdn CONFIGURE ZONE USING constraints = '[]', lease_preferences = '[[+region=zona-b]]'" \
+    >/dev/null && echo "  lease_preferences da base de dados cdn: region=zona-b"
+}
+
 estado() {
   $COMPOSE ps --format 'table {{.Name}}\t{{.Status}}'
   echo; echo "CockroachDB (nós):"
@@ -67,6 +75,7 @@ case "${1:-}" in
     $COMPOSE up -d --build
     rotas
     init_crdb
+    lease_b
     echo "Pronto. Apps: http://localhost:8011 8012 (Zona A), 8021 8022 (Zona B); CockroachDB UI: http://localhost:8080"
     ;;
   rotas)  rotas ;;

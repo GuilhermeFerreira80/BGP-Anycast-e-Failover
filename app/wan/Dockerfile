@@ -3,5 +3,6 @@
 # integração. Todo o tráfego entre zonas passa por aqui, e é aqui que se aplica o tc netem (GN1-4).
 # A imagem serve também de ferramenta auxiliar (ip, ping, traceroute, dumpcap para capturas .pcapng).
 FROM alpine:3.20
-RUN apk add --no-cache iproute2 iputils tshark
+# coreutils: "date +%s.%N" com nanossegundos (o date do busybox não tem %N), para marcar a hora das falhas.
+RUN apk add --no-cache iproute2 iputils tshark coreutils
 CMD ["sleep", "infinity"]
