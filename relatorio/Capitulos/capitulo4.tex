@@ -1,4 +1,3 @@
-
 % Capítulo 4 - Camada CDN Edge
 % RESPONSÁVEL: Rodrigo Andrade (branch rodrigo) — só o responsável edita este ficheiro.
 % Capturas deste capítulo: DD-2627-Proj-Grp04-Cap04-NN.pcapng (no texto: \captura{04}{01})
@@ -6,8 +5,329 @@
 %--------------------------------------
 \chapter{Camada CDN \textit{Edge}: \textit{Caching} e \textit{Session Stickiness}}\label{cap:edge}
 
-% \section{Contextualização Histórica e Tecnológica}
-% \section{\textit{Reverse Proxy}, \textit{Caching} HTTP e \textit{Stickiness}}
-% \section{Guião Laboratorial}
-% \section{Resultados e Discussão}
-% \section{Contacto com IaaS}
+\section{Contextualização Histórica e Tecnológica}\label{sec:edge:contexto}
+
+Com a massificação da Web no final da década de 1990, o modelo tradicional cliente-servidor centralizado revelou limitações severas de escalabilidade, latência e disponibilidade. Concentrar todos os pedidos num único centro de dados obriga o tráfego de utilizadores geograficamente distantes a atravessar múltiplos sistemas autónomos e enlaces transcontinentais, degradando o tempo de resposta e expondo a infraestrutura de origem a picos súbitos de procura (\textit{flash crowds}) e a falhas localizadas.
+
+Foi neste contexto que surgiram as primeiras redes de distribuição de conteúdos (CDN, \textit{Content Delivery Networks}), popularizadas comercialmente a partir de 1998--1999 por operadores como a Akamai~\cite{edge:nygren2010}. A ideia fundadora consiste em aproximar os conteúdos do utilizador final através de pontos de presença (\textit{edge locations} ou PoP) distribuídos geograficamente. Cada ponto \textit{edge} atua como um \textit{reverse proxy} HTTP que absorve a terminação TCP/TLS, serve diretamente da sua memória ou disco os recursos estáticos elegíveis para \textit{caching} e reencaminha apenas os pedidos dinâmicos para os servidores de origem~\cite{edge:nygren2010,edge:rfc9110}.
+
+Nas arquiteturas CDN contemporâneas, o \textit{edge} desempenha três papéis complementares que articulam diretamente a camada de rede (Capítulo~\ref{cap:rede}) com a camada aplicacional com estado (Capítulo~\ref{cap:app}):
+
+\begin{enumerate}
+    \item Redução de latência e descarga dos servidores de origem (\textit{origin offload}): ao responder localmente a recursos estáticos em cache, evita o processamento redundante nos servidores aplicacionais e reduz o volume de tráfego interno.
+    \item Balanceamento de carga e afinidade de sessão (\textit{session stickiness}): distribui pedidos dinâmicos entre múltiplos nós aplicacionais dentro da mesma zona, podendo manter cada cliente associado ao mesmo nó através de \textit{cookies} HTTP enquanto esse nó permanecer saudável.
+    \item Monitorização ativa de saúde (\textit{active health checks}) e sinalização para o plano de encaminhamento: vigia continuamente os nós aplicacionais da sua zona e expõe um ponto de estado local (\texttt{GET /health}) que permite ao router de fronteira retirar o anúncio BGP \textit{anycast} caso toda a zona fique indisponível.
+\end{enumerate}
+
+\section{\textit{Reverse Proxy}, \textit{Caching} HTTP e \textit{Stickiness}}\label{sec:edge:teoria}
+
+\subsection{Semântica HTTP e \textit{Caching} segundo o RFC~9111}
+
+A semântica de mensagens HTTP/1.1 e superiores, consolidada no RFC~9110~\cite{edge:rfc9110}, define o comportamento esperado de intermediários (\textit{proxies} e \textit{gateways}), incluindo a preservação de cabeçalhos de controlo e a propagação da origem do cliente através de cabeçalhos de encaminhamento como \texttt{X-Forwarded-For} (padronizado conceitualmente no RFC~7239~\cite{edge:rfc7239}).
+
+O mecanismo de \textit{caching} HTTP encontra-se especificado no RFC~9111~\cite{edge:rfc9111}, que distingue caches privadas (no navegador do cliente) de caches partilhadas (num \textit{reverse proxy} de CDN). Uma resposta HTTP só pode ser armazenada numa cache partilhada quando o método é seguro e passível de cache (tipicamente \texttt{GET} ou \texttt{HEAD}), o código de estado é elegível (por exemplo, \texttt{200 OK}) e as diretivas do cabeçalho \texttt{Cache-Control} o autorizam. Em particular, no contrato de interfaces do Grupo~04:
+
+\begin{itemize}
+    \item Os recursos estáticos em \texttt{/static/*} incluem \texttt{Cache-Control: public, max-age=3600} e um identificador \texttt{ETag}, permitindo ao proxy \textit{edge} armazená-los em cache durante uma hora e servi-los diretamente em pedidos subsequentes (\texttt{X-Cache-Status: HIT}), acrescentando o cabeçalho RFC~9111 \texttt{Age} com o tempo decorrido desde o armazenamento.
+    \item Os pedidos dinâmicos em \texttt{/api/*} incluem \texttt{Cache-Control: no-store}, instruindo explicitamente qualquer intermediário a nunca armazenar nem reutilizar a resposta (\texttt{X-Cache-Status: BYPASS}), garantindo que operações com estado (como o carrinho de compras) atingem sempre os nós aplicacionais.
+\end{itemize}
+
+\subsection{Gestão de Sessões, \textit{Cookies} e \textit{Session Stickiness}}
+
+O protocolo HTTP é inerentemente sem estado (\textit{stateless}). O mecanismo padrão para manter estado entre pedidos sucessivos baseia-se em \textit{cookies}, especificados no RFC~6265~\cite{edge:rfc6265}: o servidor ou proxy envia um cabeçalho \texttt{Set-Cookie} na resposta e o cliente reenvia o respetivo cabeçalho \texttt{Cookie} nos pedidos seguintes para o mesmo domínio e caminho.
+
+Na arquitetura deste projeto existem dois \textit{cookies} distintos com responsabilidades independentes, conforme fixado no contrato de interfaces:
+
+\begin{itemize}
+    \item \texttt{SESSIONID}: emitido pela camada aplicacional (Capítulo~\ref{cap:app}) para identificar a sessão do utilizador (carrinho de compras) guardada na base de dados distribuída. O proxy \textit{edge} limita-se a encaminhá-lo intacto entre cliente e aplicação.
+    \item \texttt{SERVERID}: injetado e gerido exclusivamente pelo proxy \textit{edge} para implementar \textit{session stickiness} (afinidade de servidor) entre os nós aplicacionais da mesma zona (\texttt{app-a1} e \texttt{app-a2} na Zona~A; \texttt{app-b1} e \texttt{app-b2} na Zona~B). Ao configurar o modo \textit{indirect} no proxy, o \texttt{SERVERID} é removido antes de o pedido ser entregue ao \textit{backend}, mantendo a aplicação completamente agnóstica da afinidade de transporte.
+\end{itemize}
+
+Quando o nó aplicacional associado ao \texttt{SERVERID} sofre uma falha, o proxy tem de evitar o bloqueio permanente do cliente num servidor inativo (\textit{blackholing}). A combinação de \textit{active health checks} com o mecanismo de redirecionamento em caso de falha de ligação (\textit{redispatch}) permite reencaminhar o pedido em curso para um nó saudável da mesma zona e reemitir automaticamente um novo cabeçalho \texttt{Set-Cookie: SERVERID=<novo-no>}, mantendo o \texttt{SESSIONID} intacto.
+
+\subsection{Análise Comparativa e Escolha Tecnológica do Proxy}
+
+Antes da implementação, foram comparadas três tecnologias de \textit{reverse proxy} amplamente utilizadas em infraestruturas CDN — NGINX (\textit{Open Source}), HAProxy (\textit{Community}) e Apache Traffic Server (ATS) — face aos requisitos estritos do contrato de interfaces do Grupo~04 em versão puramente \textit{open-source}~\cite{edge:haproxy_docs,edge:nginx_docs,edge:ats_docs}. A Tabela~\ref{tab:edge:comparacao} resume esta avaliação.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Comparação técnica de proxies \textit{open-source} face ao contrato da Camada 2}\label{tab:edge:comparacao}
+\begin{tabular}{p{2.6cm} p{3.5cm} p{3.9cm} p{3.4cm}}
+\toprule
+Requisito do contrato & NGINX (\textit{Open Source}) & HAProxy 3.0 LTS (\textit{Community}) & Apache Traffic Server \\
+\midrule
+Cache HTTP em \texttt{/static/*} e \texttt{X-Cache-Status} & Nativo em RAM e disco; variável \texttt{\$upstream\_cache\_status} direta~\cite{edge:nginx_docs}. & Nativo em RAM (\texttt{cache}); cabeçalho \texttt{X-Cache-Status} via estado de ligação ao servidor~\cite{edge:haproxy_docs}. & Motor de cache CDN industrial em RAM e disco; configuração mais extensa~\cite{edge:ats_docs}. \\
+\addlinespace
+\textit{Stickiness} por \textit{cookie} \texttt{SERVERID} (\textit{open-source}) & Não suportado nativamente na versão OSS (\texttt{sticky cookie} é exclusivo do NGINX Plus comercial). & Suporte nativo gratuito (\texttt{cookie SERVERID insert indirect nocache}) com \textit{redispatch} automático. & Não nativo \textit{out-of-the-box}; exige \textit{plugins} externos ou \textit{scripting} Lua/C++. \\
+\addlinespace
+\texttt{GET /health} local (\texttt{200} se $\ge 1$ nó UP; \texttt{503} caso contrário) & Sem \textit{active health checks} nativos na versão OSS (funcionalidade exclusiva do NGINX Plus). & Nativo via \texttt{option httpchk} combinado com \texttt{http-request return} e \texttt{nbsrv(bk\_app) ge 1}. & Requer configuração adicional e não oferece resposta condicional equivalente tão direta. \\
+\addlinespace
+Complexidade num único contentor \texttt{edge-a}/\texttt{edge-b} & Baixa para cache, mas exige módulos externos ou OpenResty/Lua para cumprir o contrato. & Baixa: um único ficheiro \texttt{haproxy.cfg} parametrizável por variáveis de ambiente e estatísticas integradas. & Elevada: múltiplos ficheiros (\texttt{records.yaml}, \texttt{remap.config}, \texttt{storage.config}). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Com base nesta análise, selecionou-se o HAProxy 3.0 LTS (imagem oficial \texttt{haproxy:3.0-alpine})~\cite{edge:haproxy_docs}. É a única das três soluções que satisfaz integralmente todos os requisitos do contrato de interfaces num único contentor \textit{open-source}, sem módulos não oficiais nem arquiteturas encadeadas de múltiplos proxies. A principal limitação do HAProxy face ao NGINX ou ao ATS reside no facto de a sua cache ser exclusivamente em memória RAM (até 4095~MB por secção \texttt{cache}), vocacionada para objetos pequenos e médios. Para uma prova de conceito académica focada em desempenho, descarga de \textit{backends} e disponibilidade, este compromisso é favorável; em grandes CDNs comerciais, é habitual combinar balanceadores L4/L7 como o HAProxy com motores dedicados de cache em disco como o ATS ou o Varnish.
+
+\section{Arquitetura e Guião Laboratorial}\label{sec:edge:guiao}
+
+\subsection{Arquitetura da Camada 2 e Contrato de Interfaces}
+
+A Camada 2 foi desenvolvida e validada de forma independente em Docker, na pasta \texttt{edge/}, respeitando integralmente o endereçamento da Zona~A (\texttt{172.16.1.0/24}) definido em \texttt{docs/CONTRATO\_INTERFACES.md}. Para isolar o desenvolvimento sem depender da Camada 3, implementaram-se dois \textit{stubs} aplicacionais em Python (\texttt{edge/stub/app.py}, imagem \texttt{python:3.12-alpine}, sem dependências externas) nos endereços exatos dos futuros nós aplicacionais. A Figura~\ref{fig:edge:arquitetura} ilustra o fluxo de pedidos dentro da zona.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=1.3cm and 1.8cm,
+    box/.style={rectangle, draw=black!75, rounded corners=3pt, align=center, minimum height=1.15cm, font=\footnotesize, fill=black!3},
+    edgebox/.style={rectangle, draw=black!85, thick, rounded corners=4pt, align=center, minimum height=2.2cm, minimum width=3.2cm, font=\footnotesize, fill=blue!6},
+    cachebox/.style={rectangle, draw=blue!60!black, dashed, rounded corners=2pt, align=center, font=\scriptsize, fill=white, inner sep=4pt},
+    arr/.style={-{Stealth[length=2.4mm]}, thick},
+    darr/.style={-{Stealth[length=2.2mm]}, dashed}
+]
+
+\node[box, minimum width=2.4cm] (cli) {Cliente / \textit{Scripts}\\ \texttt{127.0.0.1:8080}\\(\texttt{tshark} Npcap)};
+
+\node[edgebox, right=1.8cm of cli] (edge) {Proxy \texttt{edge-a}\\HAProxy 3.0 LTS\\\texttt{172.16.1.10:80}\\[4pt] \phantom{space}};
+\node[cachebox, anchor=south, yshift=4pt] (cache) at (edge.south) {Cache RAM 64~MB (\texttt{/static/*})\\Cookie \texttt{SERVERID} (\texttt{/api/*})};
+
+\node[box, minimum width=2.8cm, above right=0.15cm and 1.9cm of edge] (app1) {Nó \texttt{app-a1} (\textit{stub})\\\texttt{172.16.1.21:8000}\\Zona A};
+\node[box, minimum width=2.8cm, below right=0.15cm and 1.9cm of edge] (app2) {Nó \texttt{app-a2} (\textit{stub})\\\texttt{172.16.1.22:8000}\\Zona A};
+
+\draw[arr] (cli.east) -- node[above, font=\scriptsize] {\texttt{GET /static/*}, \texttt{/api/*}, \texttt{/health}} (edge.west);
+\draw[arr] (edge.east) |- node[above, pos=0.72, font=\scriptsize] {\texttt{MISS} / \texttt{SERVERID=app-a1}} (app1.west);
+\draw[arr] (edge.east) |- node[below, pos=0.72, font=\scriptsize] {\texttt{MISS} / \texttt{SERVERID=app-a2}} (app2.west);
+\draw[darr] (edge.north) to[out=135, in=45] node[above, font=\scriptsize] {\texttt{HIT} (0 carga nos \textit{backends}) / \texttt{/health} (200/503)} (cli.north);
+
+\end{tikzpicture}
+\caption{Arquitetura isolada da Camada 2 (Zona~A, sub-rede \texttt{172.16.1.0/24}) usada na Fase 1 e nas Experiências 4.1 e 4.2}\label{fig:edge:arquitetura}
+\end{figure}
+
+A Tabela~\ref{tab:edge:enderecos} sintetiza o mapeamento de endereços, portas e responsabilidades do ambiente Docker (\texttt{edge/docker-compose.yml}). Na Fase 3 (integração), o mesmo ficheiro \texttt{edge/haproxy/haproxy.cfg} é reutilizado sem alterações na Zona~B (\texttt{edge-b}, \texttt{172.16.2.10}), variando apenas as variáveis de ambiente \texttt{EDGE\_NODE}, \texttt{APP1\_HOST}, \texttt{APP2\_HOST}, \texttt{APP1\_NAME} e \texttt{APP2\_NAME}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Endereçamento e pontos de acesso da Camada 2 no ambiente isolado (Zona~A)}\label{tab:edge:enderecos}
+\begin{tabular}{l l l p{5.6cm}}
+\toprule
+Contentor & IP na LAN & Porta interna (host) & Função e conformidade com o contrato \\
+\midrule
+\texttt{edge-a} & \texttt{172.16.1.10} & \texttt{80/tcp} (\texttt{8080}) & Proxy HAProxy 3.0 LTS; injeta \texttt{X-Edge-Node: edge-a} e \texttt{X-Forwarded-For}; painel de estatísticas em \texttt{127.0.0.1:8404/stats}. \\
+\texttt{app-a1} & \texttt{172.16.1.21} & \texttt{8000/tcp} (\texttt{8001}) & \textit{Stub} aplicacional 1; responde a \texttt{/health}, \texttt{/api/whoami}, \texttt{/static/*} e \texttt{/\_stub/stats}; cabeçalhos \texttt{X-App-Node} e \texttt{X-Zone: A}. \\
+\texttt{app-a2} & \texttt{172.16.1.22} & \texttt{8000/tcp} (\texttt{8002}) & \textit{Stub} aplicacional 2; mesma interface do contrato para validar balanceamento, \textit{stickiness} e \textit{failover}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Configuração Crítica do HAProxy}
+
+O ficheiro \texttt{edge/haproxy/haproxy.cfg} estrutura o processamento em três secções principais: uma cache partilhada em RAM (\texttt{cache static\_cache} com 64~MB, limite de 10~MB por objeto, validade máxima de 3600~s e \texttt{process-vary on}), o \textit{frontend} HTTP na porta \texttt{80} e dois \textit{backends} especializados (\texttt{bk\_static} e \texttt{bk\_app}). A Listagem~\ref{lst:edge:haproxy} apresenta os excertos essenciais desta configuração.
+
+\begin{lstlisting}[caption={Excerto da configuração do HAProxy 3.0 LTS em \texttt{edge/haproxy/haproxy.cfg}},label={lst:edge:haproxy}]
+frontend fe_http
+    bind *:80
+    option forwardfor
+    http-after-response set-header X-Edge-Node "%[env(EDGE_NODE)]"
+
+    acl is_health       path /health
+    acl has_healthy_app nbsrv(bk_app) ge 1
+    http-request return status 200 content-type application/json lf-string \
+      '{"status":"ok","edge":"%[env(EDGE_NODE)]","healthy_backends":%[nbsrv(bk_app)]}' \
+      if is_health has_healthy_app
+    http-request return status 503 content-type application/json lf-string \
+      '{"status":"unavailable","edge":"%[env(EDGE_NODE)]","healthy_backends":0}' \
+      if is_health !has_healthy_app
+
+    use_backend bk_static if { path_beg /static/ }
+    use_backend bk_app    if { path_beg /api/ }
+    default_backend bk_app
+
+backend bk_static
+    balance roundrobin
+    http-request  cache-use   static_cache
+    http-response cache-store static_cache
+    http-after-response set-header X-Cache-Status "MISS" if  { srv_id gt 0 }
+    http-after-response set-header X-Cache-Status "HIT"  if !{ srv_id gt 0 } { status eq 200 }
+    server app1 "${APP1_HOST}:8000" track bk_app/app1
+    server app2 "${APP2_HOST}:8000" track bk_app/app2
+
+backend bk_app
+    balance roundrobin
+    option redispatch 1
+    retries 2
+    option httpchk
+    http-check send meth GET uri /health
+    http-check expect status 200
+    cookie SERVERID insert indirect nocache httponly
+    http-after-response set-header Cache-Control "no-store"
+    http-after-response set-header X-Cache-Status "BYPASS"
+    server app1 "${APP1_HOST}:8000" check inter 2s fall 2 rise 2 cookie "${APP1_NAME}"
+    server app2 "${APP2_HOST}:8000" check inter 2s fall 2 rise 2 cookie "${APP2_NAME}"
+\end{lstlisting}
+
+Três pormenores de implementação merecem destaque pela sua relevância operacional:
+
+\begin{enumerate}
+    \item Posição relativa de \texttt{cache-store} e \texttt{X-Cache-Status}: a diretiva \texttt{http-response cache-store} executa-se antes de \texttt{http-after-response set-header X-Cache-Status}, evitando que o cabeçalho \texttt{MISS} seja guardado dentro do objeto em cache. Quando um pedido é servido pela cache interna, nenhum servidor \textit{backend} é contactado (\texttt{srv\_id} nulo) e o código HTTP é \texttt{200}, marcando-o como \texttt{HIT}; se todos os \textit{backends} estiverem em baixo (\texttt{503}), a condição \texttt{status eq 200} impede a emissão de um falso \texttt{HIT}.
+    \item Uso de \texttt{http-after-response} para \texttt{X-Edge-Node}: ao contrário de \texttt{http-response}, que não se aplica a respostas geradas internamente pelo proxy, \texttt{http-after-response} garante que \texttt{X-Edge-Node} está presente em absolutamente todas as respostas, incluindo \texttt{/health}, \texttt{HIT} em cache e erros \texttt{503}.
+    \item Afinação de \texttt{timeout connect 1s} com \texttt{option redispatch 1}: nos testes preliminares, o valor inicial \texttt{timeout connect 3s} com \texttt{retries 2} provocava cerca de 6~s de espera em quedas súbitas de contentores (quando o IP desaparece da \textit{bridge} Docker sem enviar \texttt{TCP RST}) antes de redirecionar o pedido. A redução de \texttt{timeout connect} para 1~s e o redirecionamento logo na primeira tentativa (\texttt{option redispatch 1}) reduziram o tempo de recuperação em trânsito para aproximadamente 1~s, com zero erros visíveis ao cliente.
+\end{enumerate}
+
+\subsection{Procedimento de Reprodução das Experiências}
+
+Todos os ensaios da Camada 2 são reproduzíveis a partir da raiz do repositório através dos \textit{scripts} em \texttt{scripts/edge/}:
+
+\begin{lstlisting}[caption={Comandos de arranque, validação e execução das Experiências 4.1 e 4.2},label={lst:edge:comandos}]
+# 1. Arrancar o ambiente isolado (proxy edge-a + stubs app-a1 e app-a2)
+docker compose -f edge/docker-compose.yml up -d --build
+
+# 2. Validacao funcional do contrato (health, cache MISS->HIT, stickiness e failover)
+bash scripts/edge/test_contrato.sh http://127.0.0.1:8080 --test-failover
+
+# 3. Exp. 4.1: Captura Wireshark (terminal 1) + Benchmark HIT vs MISS (terminal 2)
+.\scripts\edge\captura_tshark.ps1 -Exp 4.1 -DurationSeconds 60
+python scripts/edge/exp41_cache_benchmark.py --path /static/payload-100k.txt \
+  --requests 200 --repetitions 5 --concurrency 4 \
+  --captura DD-2627-Proj-Grp04-Cap04-01.pcapng
+
+# 4. Exp. 4.2: Captura Wireshark (terminal 1) + Stickiness e failover (terminal 2)
+.\scripts\edge\captura_tshark.ps1 -Exp 4.2 -DurationSeconds 90
+python scripts/edge/exp42_stickiness_failover.py --requests 20 --repetitions 3 \
+  --with-failover --with-total-outage \
+  --captura DD-2627-Proj-Grp04-Cap04-02.pcapng
+\end{lstlisting}
+
+As capturas de pacotes em Windows com Docker Desktop foram recolhidas com \texttt{tshark} 4.6.7 sobre a interface \textit{Npcap Loopback} (interface 16), filtrando \texttt{tcp port 8080 or tcp port 8001 or tcp port 8002}. Todos os resultados foram gravados automaticamente no formato estruturado de \texttt{logs/rodrigo/MEDICOES.csv}.
+
+\section{Resultados e Discussão}\label{sec:edge:resultados}
+
+\subsection{Experiência 4.1: \textit{Cache} HIT versus MISS (Latência, Débito e Carga nos \textit{Backends})}
+
+A Experiência 4.1 avaliou o impacto da cache HTTP no proxy \textit{edge} para o ficheiro estático \texttt{/static/payload-100k.txt} (100~KiB exatos, \texttt{Cache-Control: public, max-age=3600}). Em cada uma das 5 repetições, o \textit{script} \texttt{exp41\_cache\_benchmark.py} executou 200 pedidos com concorrência 4 em modo \texttt{MISS} (usando parâmetros de consulta únicos para forçar obtenção da origem) e, após um pedido de aquecimento (\textit{warm-up}), 200 pedidos ao mesmo URL em modo \texttt{HIT}. Antes e depois de cada lote, os contadores \texttt{/\_stub/stats} de \texttt{app-a1} e \texttt{app-a2} foram reiniciados e consultados para contabilizar com exatidão a carga efetivamente recebida pelos \textit{backends}. Os resultados reais registados em \texttt{logs/rodrigo/MEDICOES.csv} constam na Tabela~\ref{tab:edge:exp41}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Resultados reais da Experiência 4.1 — Cache MISS vs HIT em \texttt{/static/payload-100k.txt} (200 pedidos por repetição, concorrência 4, captura \captura{04}{01})}\label{tab:edge:exp41}
+\begin{tabular}{c l r r r r c}
+\toprule
+Rep. & Variante & Média (ms) & p95 (ms) & Débito (req/s) & HIT (\%) & \textit{Backends} (\texttt{a1}/\texttt{a2}) \\
+\midrule
+1 & MISS & 8,05 & 23,39 & 484,01 & 0,00 & 200 (100 / 100) \\
+1 & HIT  & 5,39 & 11,61 & 717,68 & 100,00 & 0 (0 / 0) \\
+\addlinespace
+2 & MISS & 7,43 & 22,44 & 518,59 & 0,00 & 200 (100 / 100) \\
+2 & HIT  & 4,55 & 12,32 & 824,12 & 100,00 & 0 (0 / 0) \\
+\addlinespace
+3 & MISS & 6,21 & 10,35 & 623,23 & 0,00 & 200 (100 / 100) \\
+3 & HIT  & 5,82 & 13,63 & 668,29 & 100,00 & 0 (0 / 0) \\
+\addlinespace
+4 & MISS & 6,82 & 13,31 & 555,77 & 0,00 & 200 (100 / 100) \\
+4 & HIT  & 5,30 & 19,21 & 735,35 & 100,00 & 0 (0 / 0) \\
+\addlinespace
+5 & MISS & 6,78 & 15,83 & 572,89 & 0,00 & 200 (100 / 100) \\
+5 & HIT  & 4,51 & 14,32 & 866,26 & 100,00 & 0 (0 / 0) \\
+\midrule
+Média & MISS & 7,06 ($\pm$ 0,70) & 17,06 & 550,90 ($\pm$ 53,05) & 0,00 & 200,0 (100 / 100) \\
+Média & HIT  & 5,11 ($\pm$ 0,57) & 14,22 & 762,34 ($\pm$ 80,91) & 100,00 & 0,0 (0 / 0) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Os resultados permitem extrair três conclusões quantitativas claras:
+
+\begin{itemize}
+    \item Descarga total dos servidores de origem (\textit{offload} de 100\%): em todas as 5 repetições em modo \texttt{MISS}, o HAProxy distribuiu os 200 pedidos de forma perfeitamente simétrica por \textit{round-robin} (100 pedidos a \texttt{app-a1} e 100 a \texttt{app-a2}, totalizando 1000 pedidos nos \textit{backends}). Em modo \texttt{HIT}, o número de pedidos recebidos por ambos os \textit{backends} foi rigorosamente zero, provando que a cache RAM do proxy absorveu integralmente a carga.
+    \item Redução da latência e aumento do débito: mesmo em ambiente local sem atraso WAN entre proxy e \textit{backends}, a latência média reduziu-se em 27,6\% (de 7,06~ms para 5,11~ms), a latência p95 diminuiu 16,7\% (de 17,06~ms para 14,22~ms) e o débito agregado aumentou 38,4\% (de 550,90 para 762,34~req/s), sem qualquer erro HTTP nas 2000 transações medidas. Numa CDN real onde o servidor de origem dista dezenas de milissegundos do ponto \textit{edge}, o ganho de latência em \texttt{HIT} é ainda mais pronunciado.
+    \item Evidência em captura de rede: a captura \captura{04}{01} (janela representativa de transição \texttt{MISS} $\rightarrow$ \texttt{HIT} com 18 respostas \texttt{X-Cache-Status: MISS} e 30 respostas \texttt{X-Cache-Status: HIT} intactas, 4,89~MB) confirma a presença do cabeçalho \texttt{X-Edge-Node: edge-a}, a ausência de tráfego para as portas \texttt{8001}/\texttt{8002} durante os pedidos \texttt{HIT} e a inserção do cabeçalho \texttt{Age} pelo HAProxy.
+\end{itemize}
+
+\subsection{Experiência 4.2: \textit{Session Stickiness}, \textit{Failover} de \textit{Backend} e \texttt{GET /health}}
+
+A Experiência 4.2 avaliou o comportamento da rota dinâmica \texttt{/api/whoami} (sem cache) em três fases consecutivas, repetidas 3 vezes pelo \textit{script} \texttt{exp42\_stickiness\_failover.py}: (i) 20 pedidos consecutivos de um cliente que preserva os \textit{cookies} \texttt{SERVERID} e \texttt{SESSIONID}; (ii) paragem abrupta do nó fixado (\texttt{docker stop app-a2}) seguida imediatamente de 20 pedidos com o mesmo conjunto de \textit{cookies}; e (iii) paragem também do segundo nó (\texttt{docker stop app-a1}) para medir o tempo de deteção até \texttt{GET /health} transitar para \texttt{503 Service Unavailable}, bem como o tempo de recuperação após reposição dos contentores. A Tabela~\ref{tab:edge:exp42} apresenta as medições reais obtidas.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Resultados reais da Experiência 4.2 — \textit{Stickiness}, \textit{failover} de 1 nó e queda total (captura \captura{04}{02})}\label{tab:edge:exp42}
+\begin{tabular}{c l r r c p{4.2cm}}
+\toprule
+Rep. & Fase / Variante & Média (ms) & Débito (req/s) & Nó servidor & Observação medida \\
+\midrule
+1 & \textit{Stickiness} estável & 8,53 & 117,01 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
+1 & \textit{Failover} 1 \textit{backend} & 60,14 & 16,62 & \texttt{app-a1} & Parou \texttt{app-a2}; novo \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
+1 & Queda total (\texttt{/health}) & 4839,10 & --- & nenhum & \texttt{/health} $\rightarrow$ \texttt{503} em 4,84~s; recuperação em 2,35~s \\
+\addlinespace
+2 & \textit{Stickiness} estável & 8,01 & 124,55 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
+2 & \textit{Failover} 1 \textit{backend} & 59,22 & 16,88 & \texttt{app-a1} & Parou \texttt{app-a2}; novo \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
+2 & Queda total (\texttt{/health}) & 4364,00 & --- & nenhum & \texttt{/health} $\rightarrow$ \texttt{503} em 4,36~s; recuperação em 2,40~s \\
+\addlinespace
+3 & \textit{Stickiness} estável & 9,42 & 105,90 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
+3 & \textit{Failover} 1 \textit{backend} & 57,98 & 17,24 & \texttt{app-a1} & Parou \texttt{app-a2}; novo \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
+3 & Queda total (\texttt{/health}) & 4541,20 & --- & nenhum & \texttt{/health} $\rightarrow$ \texttt{503} em 4,54~s; recuperação em 2,43~s \\
+\midrule
+Média & \textit{Stickiness} estável & 8,65 ($\pm$ 0,72) & 115,82 & \texttt{app-a2} & 60/60 pedidos (100,0\%) consistentes \\
+Média & \textit{Failover} 1 \textit{backend} & 59,11 ($\pm$ 1,09) & 16,91 & \texttt{app-a1} & 0 erros em 60 pedidos; cookie atualizado \\
+Média & Queda total (\texttt{/health}) & 4581,43 ($\pm$ 240,09) & --- & nenhum & Deteção \texttt{503}: 4,58~s; recuperação: 2,39~s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A análise destes resultados evidencia três comportamentos essenciais para a alta disponibilidade do serviço:
+
+\begin{itemize}
+    \item Afinidade determinística e sem cache: em todas as 60 transações da fase estável, o cliente permaneceu 100\% fixado no nó inicial (\texttt{app-a2}), com latência média de 8,65~ms e cabeçalhos \texttt{Cache-Control: no-store} e \texttt{X-Cache-Status: BYPASS}.
+    \item \textit{Failover} transparente sem erros: após a paragem imediata de \texttt{app-a2}, nenhum dos 60 pedidos nas 3 repetições devolveu erro HTTP. O aumento da latência média de 8,65~ms para 59,11~ms explica-se analiticamente pelo primeiro pedido em trânsito após a paragem: o HAProxy aguardou \texttt{timeout connect 1s} (1000~ms) ao tentar contactar o IP desaparecido, acionou \texttt{option redispatch 1}, reencaminhou o pedido para \texttt{app-a1} e reemitiu \texttt{Set-Cookie: SERVERID=app-a1}; os 19 pedidos seguintes decorreram à latência normal (~8,65~ms), produzindo uma média teórica de $(1000 + 19 \times 8{,}65)/20 \approx 58{,}2$~ms, coerente com os 59,11~ms medidos.
+    \item Sinalização fiável para o BGP na queda total: quando ambos os nós aplicacionais caem, o \textit{active health check} configurado com \texttt{inter 2s fall 2} marca os servidores como inativos após duas falhas consecutivas (~4~s), levando \texttt{GET /health} a devolver \texttt{503} em 4,58~s em média (e a recuperar para \texttt{200 OK} em 2,39~s após reposição). Na captura \captura{04}{02} (0,26~MB) observam-se 175 respostas \texttt{200 OK} (incluindo a emissão inicial de \texttt{SESSIONID} e \texttt{SERVERID} e a respetiva atualização após falha) e 30 respostas \texttt{503 Service Unavailable} durante as janelas de queda total. Este tempo de deteção (~4,6~s) soma-se diretamente ao ciclo de sondagem do \textit{script} de \textit{health check} BGP da Camada~1 na integração da Fase~3.
+\end{itemize}
+
+\section{Contacto com IaaS: Experiência 4.3}\label{sec:edge:iaas}
+
+\subsection{Infraestrutura Provisionada em Microsoft Azure}
+
+Para cumprir o objetivo de contacto com infraestruturas IaaS em nuvem pública e validar empiricamente a ordem de grandeza dos atrasos WAN emulados localmente com \texttt{tc netem} nas Camadas~1 e~3, foi utilizada uma subscrição académica \textit{Azure for Students} (\texttt{a2023128407@isec.pt})~\cite{edge:azure_regions}.
+
+A consulta às políticas de subscrição via Azure CLI (\texttt{az policy assignment list}) revelou uma restrição administrativa de regiões autorizadas para contas académicas, limitando a criação de recursos a cinco regiões europeias: \texttt{spaincentral}, \texttt{polandcentral}, \texttt{francecentral}, \texttt{denmarkeast} e \texttt{austriaeast}. De forma a maximizar a separação geográfica dentro da política em vigor, foram provisionadas duas máquinas virtuais \texttt{Ubuntu Server 24.04 LTS} (\textit{SKU} \texttt{Standard\_B2ats\_v2}, 2~vCPU, 1~GB RAM) no grupo de recursos temporário \texttt{rg-dd2627-grp04-iaas}:
+
+\begin{itemize}
+    \item \texttt{vm-eu-es} na região \texttt{spaincentral} (Madrid, Espanha; IP público \texttt{158.158.36.181});
+    \item \texttt{vm-eu-pl} na região \texttt{polandcentral} (Varsóvia, Polónia; IP público \texttt{20.215.71.37}), a cerca de 2290~km em linha reta.
+\end{itemize}
+
+No grupo de segurança de rede (\textit{NSG}) de \texttt{vm-eu-pl} foram autorizados exclusivamente tráfego ICMP e HTTP (\texttt{80/tcp}) com origem no IP público de \texttt{vm-eu-es}, mantendo a superfície de exposição restrita. Após a conclusão das medições e a transferência da captura por \texttt{scp}, todo o grupo de recursos foi eliminado de imediato (\texttt{az group delete --yes}) para evitar consumo desnecessário de créditos.
+
+\subsection{Medições de RTT Real e Comparação com \texttt{tc netem}}
+
+A partir de \texttt{vm-eu-es}, executaram-se 3 repetições de 30 pacotes ICMP (\texttt{ping -c 30 -i 0.2}) e 3 repetições de 20 pedidos HTTP independentes (\texttt{curl} contra um servidor HTTP na porta \texttt{80} de \texttt{vm-eu-pl}, medindo separadamente o tempo de ligação TCP \texttt{time\_connect}, o tempo até ao primeiro byte \texttt{TTFB} e o tempo total). Todo o tráfego foi gravado em \captura{04}{03} (103,7~KB; 780 tramas no total: 180 tramas ICMP e 600 tramas TCP contendo 120 mensagens HTTP). A Tabela~\ref{tab:edge:exp43} resume os valores reais registados em \texttt{logs/rodrigo/MEDICOES.csv}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Medições reais de RTT entre Azure \texttt{spaincentral} (Madrid) e \texttt{polandcentral} (Varsóvia) na Experiência 4.3 (captura \captura{04}{03})}\label{tab:edge:exp43}
+\begin{tabular}{c l r r r r}
+\toprule
+Rep. & Protocolo (amostra) & RTT / TCP (ms) & Mín / Máx (ms) & \textit{Jitter} / DP (ms) & \texttt{TTFB} / Total (ms) \\
+\midrule
+1 & ICMP \texttt{ping} ($n=30$) & 42,29 & 42,04 / 45,18 & 0,58 & --- \\
+2 & ICMP \texttt{ping} ($n=30$) & 42,33 & 42,05 / 44,74 & 0,55 & --- \\
+3 & ICMP \texttt{ping} ($n=30$) & 42,54 & 42,03 / 46,67 & 1,17 & --- \\
+\midrule
+Média & ICMP \texttt{ping} (90 pkts, 0\% perda) & 42,39 ($\pm$ 0,14) & 42,03 / 46,67 & 0,77 & --- \\
+\midrule
+1 & TCP/HTTP \texttt{curl} ($n=20$) & 41,50 & 38,83 / 45,08 & 1,87 & 83,23 / 83,27 \\
+2 & TCP/HTTP \texttt{curl} ($n=20$) & 42,29 & 39,03 / 44,97 & 2,13 & 84,62 / 84,66 \\
+3 & TCP/HTTP \texttt{curl} ($n=20$) & 42,19 & 39,03 / 46,91 & 2,22 & 84,18 / 84,21 \\
+\midrule
+Média & TCP/HTTP \texttt{curl} (60 pedidos) & 41,99 ($\pm$ 0,43) & 38,83 / 46,91 & 2,07 & 84,01 / 84,05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Os resultados obtidos em infraestrutura IaaS real validam dois aspetos fundamentais do projeto:
+
+\begin{enumerate}
+    \item Coerência entre camadas de rede e aplicação: o tempo médio do \textit{3-way handshake} TCP (\texttt{41,99 ms}) coincide com o RTT ICMP (\texttt{42,39 ms}), enquanto o tempo médio até ao primeiro byte HTTP (\texttt{84,01 ms}) corresponde exatamente a $2 \times \text{RTT}$ (um RTT para estabelecer a ligação TCP e um segundo RTT para enviar o pedido \texttt{GET} e receber o cabeçalho \texttt{200 OK}). A baixa variância (\textit{jitter} ICMP de 0,77~ms e 0\% de perda de pacotes) reflete a estabilidade da rede dorsal privada (\textit{backbone}) da Microsoft entre regiões europeias.
+    \item Validação dos perfis \texttt{tc netem} do laboratório local: nas experiências isoladas da Camada~1 (Capítulo~\ref{cap:rede}) e da Camada~3 (Capítulo~\ref{cap:app}), os enlaces inter-zona foram calibrados com \texttt{tc netem} para RTT de 0, 30, 60 e 100~ms. O valor real de 42,39~ms medido entre Madrid e Varsóvia situa-se exatamente no intervalo central (30--60~ms) dos perfis emulados, confirmando que os cenários de latência estudados localmente representam com realismo uma distribuição geográfica intra-europeia em nuvem pública (sendo o patamar de 100~ms representativo de enlaces intercontinentais, como Europa--Costa Leste dos EUA). Adicionalmente, o contraste entre um pedido HTTP a 84~ms através da WAN e uma resposta servida localmente pela cache \textit{edge} em 5,11~ms (Experiência 4.1) quantifica de forma direta o valor acrescentado de uma arquitetura CDN distribuída.
+\end{enumerate}
