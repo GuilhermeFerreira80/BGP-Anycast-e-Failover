@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-09 22:45 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** RA2-4 (Capítulo 4 completo + bibliografia — Fase 2 concluída!)
+- **Objetivo:** Redigir o Capítulo 4 completo (`relatorio/Capitulos/capitulo4.tex`) e preencher as referências bibliográficas em `relatorio/bib/edge.bib` com chaves `edge:*`, cobrindo contextualização histórica das CDNs, teoria HTTP/RFC 9111/RFC 6265, comparação técnica NGINX OSS vs HAProxy 3.0 LTS vs ATS, guião laboratorial com diagrama TikZ e listagens, análise das 25 medições reais das Experiências 4.1, 4.2 e 4.3 (`\captura{04}{01..03}`) e ligação dos resultados IaaS Azure (`42,39 ms`) aos perfis `tc netem` dos Capítulos 3 e 5.
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo4.tex`, `relatorio/bib/edge.bib`, `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:** Auditoria automática concluída com sucesso: `0` ocorrências de `\textbf`/`\bfseries`/`\bf` no corpo do texto; `0` marcadores `PREENCHER`/TODO; todas as 9 chaves citadas (`edge:*`) existem em `relatorio/bib/edge.bib` (100% ASCII seguro para BibTeX); zero caracteres não-ASCII dentro dos corpos `lstlisting`; ambientes e referências cruzadas (`\ref{cap:rede}`, `\ref{cap:app}`) verificados contra os Capítulos 3 e 5; todas as 3 capturas `DD-2627-Proj-Grp04-Cap04-01..03.pcapng` presentes em `capturas/`. Compilação final a confirmar no Overleaf após integração das branches.
+- **Próximo passo:** Fases 1 e 2 da Camada 2 100% concluídas! Abrir Pull Request `rodrigo` → `main` em coordenação com o Guilherme e o Gonçalo e avançar para a **Fase 3 (Integração, `I3-2`, `I3-4`, `I3-5`)**.
+
 ### 2026-12-07 17:48 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** RA2-3 (Exp. 4.3 — IaaS Azure for Students)
 - **Objetivo:** Provisionar 2 VMs Ubuntu 24.04 (`Standard_B2ats_v2`) em regiões distintas autorizadas pela política do Azure for Students (`spaincentral` — Madrid e `polandcentral` — Varsóvia, ~2 290 km), medir o RTT real (ICMP `ping` e TCP/HTTP `curl`), capturar `DD-2627-Proj-Grp04-Cap04-03.pcapng` e eliminar de imediato os recursos para preservar créditos.
