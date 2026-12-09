@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-09 23:55 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** F4-4 (incorporação da revisão cruzada do Gonçalo ao Capítulo 3 — `REVISAO_CAP3.md`)
+- **Objetivo:** Corrigir todos os pontos da revisão do Gonçalo (`A1`, `A2`, `A4`, `B1`–`B5`, `C1`, `C4`): explicar `1 s + t_sondagem` na Exp. 3.4 (`A1`); corrigir `scripts/rede/exp32_failover_bfd.py` para resolver interfaces dinamicamente após `docker stop/start`, esperar `BFD Up` e gravar timestamps UTC exatos (`A2`/`A3`); documentar com transparência o comportamento unidirecional observado na `Cap03-02`; redimensionar Tabelas 3.2–3.4, figura TikZ e caminhos `\texttt` para eliminar *overfull* (`A4`); adicionar justificação Docker vs GNS3 (`B1`), mapeamento das perguntas (`B2`), explicação `ROUTE-REFRESH` (`B3`), `~193 s` e limitação `N=1` (`B4`), filtros Wireshark (`B5`), legendas por cima das tabelas (`C1`) e ressalva no processo de decisão BGP (`C4`).
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo3.tex`, `scripts/rede/exp32_failover_bfd.py`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Validado: `0` ocorrências de `\textbf`/`\bfseries`, `0` ocorrências de `\text{` (compatível sem `amsmath`), sintaxe Python de `exp32_failover_bfd.py` validada com `py_compile`.
+- **Próximo passo:** Opcionalmente re-executar `exp32_failover_bfd.py` quando o Docker Desktop estiver aberto para substituir `Cap03-02` e as horas no CSV por um ensaio bidirecional com timestamps exatos (`A2`/`A3`), ou avançar diretamente para `I3-4` assim que Rodrigo e Gonçalo terminem `I3-2`/`I3-3`.
+
 ### 2026-12-09 23:45 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** I3-1 (Preparação da Camada 1 para o ambiente integrado — Fase 3)
 - **Objetivo:** Criar `gns3/docker-compose.integrado.yml` (sem `stub-edge-a/b`, com redes nomeadas `grp04-zona-a` em `172.16.1.0/24` e `grp04-zona-b` em `172.16.2.0/24` prontas a receber `edge/` e `app/`) e `scripts/rede/integracao_rede.sh` (`up`, `down`, `bfd-on`, `bfd-off`, `status`).
