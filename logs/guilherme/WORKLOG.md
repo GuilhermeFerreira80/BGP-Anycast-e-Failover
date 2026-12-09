@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-09 23:45 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** I3-1 (Preparação da Camada 1 para o ambiente integrado — Fase 3)
+- **Objetivo:** Criar `gns3/docker-compose.integrado.yml` (sem `stub-edge-a/b`, com redes nomeadas `grp04-zona-a` em `172.16.1.0/24` e `grp04-zona-b` em `172.16.2.0/24` prontas a receber `edge/` e `app/`) e `scripts/rede/integracao_rede.sh` (`up`, `down`, `bfd-on`, `bfd-off`, `status`).
+- **Ficheiros alterados:** `gns3/docker-compose.integrado.yml`, `gns3/README.md`, `scripts/rede/integracao_rede.sh`, `scripts/rede/README.md`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Sintaxe validada com `docker compose -f gns3/docker-compose.integrado.yml config --quiet` (exit 0) e `bash -n scripts/rede/integracao_rede.sh` (exit 0). Arranque ao vivo pendente de abrir o Docker Desktop quando formos correr a integração completa com `I3-2` e `I3-3`.
+- **Próximo passo:** Aguardar commits de `I3-2` (Rodrigo) e `I3-3` (Gonçalo), abrir Docker Desktop e executar a Exp. 6.1 ponta a ponta (`I3-4`).
+
 ### 2026-12-07 20:56 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** GF2-5 (Capítulo 3 completo — Fase 2 concluída!)
 - **Objetivo:** Redigir o Capítulo 3 completo (`relatorio/Capitulos/capitulo3.tex`): contextualização histórica/tecnológica, descrição aprofundada (BGP-4, Anycast, BFD, `tc netem` e detalhe real de AD/`import-check` no FRR), guião laboratorial com diagrama TikZ da topologia multi-router e tabela de endereçamento, e secção de resultados/discussão baseada integralmente em `logs/guilherme/MEDICOES.csv` e nas 4 capturas `\captura{03}{01..04}`.

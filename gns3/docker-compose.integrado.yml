@@ -1,0 +1,205 @@
+# Camada 1 — Ambiente Integrado (Fase 3 — I3-1)
+# Responsável: Guilherme Ferreira (branch guilherme)
+# Contrato: docs/CONTRATO_INTERFACES.md
+#
+# Diferenças face a gns3/docker-compose.yml (Fase 1/2):
+# - Sem stub-edge-a nem stub-edge-b (IPs 172.16.1.10 e 172.16.2.10 livres para edge-a/edge-b do Rodrigo)
+# - Redes das zonas com nomes fixos (grp04-zona-a e grp04-zona-b) para encaixe direto de edge/ e app/
+
+name: grp04-rede
+
+services:
+  frr-tier1:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-tier1
+    hostname: frr-tier1
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-tier1/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-t1-a:
+        ipv4_address: 10.0.1.1
+      net-t1-b:
+        ipv4_address: 10.0.2.1
+
+  frr-isp-a:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-isp-a
+    hostname: frr-isp-a
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-isp-a/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-t1-a:
+        ipv4_address: 10.0.1.2
+      net-isp-a-edge:
+        ipv4_address: 10.1.1.1
+      net-cli-a:
+        ipv4_address: 10.10.1.1
+
+  frr-isp-b:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-isp-b
+    hostname: frr-isp-b
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-isp-b/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-t1-b:
+        ipv4_address: 10.0.2.2
+      net-isp-b-edge:
+        ipv4_address: 10.2.1.1
+      net-cli-b:
+        ipv4_address: 10.10.2.1
+
+  frr-edge-a:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-edge-a
+    hostname: frr-edge-a
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-edge-a/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-isp-a-edge:
+        ipv4_address: 10.1.1.2
+      zona-a:
+        ipv4_address: 172.16.1.1
+
+  frr-edge-b:
+    image: quay.io/frrouting/frr:10.3.1
+    container_name: frr-edge-b
+    hostname: frr-edge-b
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+      net.ipv4.conf.default.rp_filter: "0"
+    volumes:
+      - ./configs/frr/daemons:/etc/frr/daemons:ro
+      - ./configs/frr/frr-edge-b/frr.conf:/etc/frr/frr.conf
+    networks:
+      net-isp-b-edge:
+        ipv4_address: 10.2.1.2
+      zona-b:
+        ipv4_address: 172.16.2.1
+
+  client-a:
+    build: ./client
+    image: grp04-client
+    container_name: client-a
+    hostname: client-a
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      GATEWAY_IP: "10.10.1.1"
+    networks:
+      net-cli-a:
+        ipv4_address: 10.10.1.100
+
+  client-b:
+    build: ./client
+    image: grp04-client
+    container_name: client-b
+    hostname: client-b
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      GATEWAY_IP: "10.10.2.1"
+    networks:
+      net-cli-b:
+        ipv4_address: 10.10.2.100
+
+networks:
+  net-t1-a:
+    name: grp04-net-t1-a
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.0.1.0/29
+          gateway: 10.0.1.6
+  net-t1-b:
+    name: grp04-net-t1-b
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.0.2.0/29
+          gateway: 10.0.2.6
+  net-isp-a-edge:
+    name: grp04-net-isp-a-edge
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.1.1.0/29
+          gateway: 10.1.1.6
+  net-isp-b-edge:
+    name: grp04-net-isp-b-edge
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.2.1.0/29
+          gateway: 10.2.1.6
+  net-cli-a:
+    name: grp04-net-cli-a
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.1.0/24
+          gateway: 10.10.1.254
+  net-cli-b:
+    name: grp04-net-cli-b
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.10.2.0/24
+          gateway: 10.10.2.254
+  zona-a:
+    name: grp04-zona-a
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.1.0/24
+          gateway: 172.16.1.254
+  zona-b:
+    name: grp04-zona-b
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.2.0/24
+          gateway: 172.16.2.254

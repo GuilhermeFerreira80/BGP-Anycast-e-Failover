@@ -9,3 +9,11 @@
 - **`exp32_failover_bfd.py`** (`GF2-2`): Retirada controlada, paragem de nó e falha silenciosa (timers `60/180 s`, `3/9 s` e BFD `300 ms × 3`) + captura `Cap03-02.pcapng`.
 - **`exp33_netem_policy.py`** (`GF2-3`): Calibração `tc netem` e manipulação de caminho (`local-preference` e `AS path prepending`) + captura `Cap03-03.pcapng`.
 - **`exp34_healthcheck.py`** (`GF2-4`): Falha aplicacional sem vs com `healthcheck_bgp.sh` + captura `Cap03-04.pcapng`.
+
+## Scripts de Integração (Fase 3)
+- **`integracao_rede.sh`** (`I3-1`): Arranca/gere `gns3/docker-compose.integrado.yml` (sem *stubs*, criando as redes `grp04-zona-a` e `grp04-zona-b` prontas para `edge/` e `app/`), ativa/desativa BFD (`300 ms × 3`) e verifica o estado de BGP, BFD e `GET /health` dos proxies reais.
+  ```bash
+  ./scripts/rede/integracao_rede.sh up
+  ./scripts/rede/integracao_rede.sh bfd-on
+  ./scripts/rede/integracao_rede.sh status
+  ```
