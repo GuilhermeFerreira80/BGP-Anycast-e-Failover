@@ -5,6 +5,19 @@
 
 ---
 
+### 2026-12-09 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** PR #4 (`goncalo` → `main`) e F4-4, revisão cruzada do Capítulo 3 (Guilherme)
+- **PR:** criado com o `gh` (login feito pelo Gonçalo); o Guilherme fez merge das 3 branches na `main` (`d2e18c9`). A branch `goncalo` foi atualizada com `--ff-only`.
+- **Objetivo:** rever o `capitulo3.tex` da `main` quanto a dados, capturas, referências, regras do docente e compilação.
+- **Ficheiros alterados:** `logs/goncalo/REVISAO_CAP3.md` (novo). O `capitulo3.tex` não foi alterado, porque só o Guilherme o edita.
+- **Validação / Resultado:**
+  - Números das Tabelas 3.2–3.4 recalculados a partir de `logs/guilherme/MEDICOES.csv`: todos certos.
+  - Capturas `Cap03-01..04` analisadas com `tshark`: as contagens de pacotes citadas estão certas.
+  - Na `Cap03-02` a "falha silenciosa" é unidirecional: o Edge-A envia BFD Down e NOTIFICATION e o ISP-A recebe-os. A hora da captura não coincide com as linhas BFD do CSV.
+  - Exp. 3.4: o "exatamente" não bate certo (esperado ~3,1 s, medido 4,7 s); explicado pelo ciclo `docker exec curl` + `sleep 1` do `healthcheck_bgp.sh`.
+  - Compilação TeX Live da `main`: as Tabelas 3.2–3.4 saem 2,7–4,8 cm fora da margem. Há ainda um erro `\text` sem `amsmath` no Cap. 4, linha 331 (comunicado ao Rodrigo e ao Guilherme).
+- **Próximo passo:** enviar a revisão ao Guilherme. Fase 3: I3-3, quando a topologia integrada estiver pronta.
+
 ### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN2-4 — Capítulo 5 do relatório
 - **Objetivo:** Escrever `relatorio/Capitulos/capitulo5.tex` com contextualização histórica, teoria (CAP, PACELC, replicação assíncrona/Sentinel, Raft/leaseholder, hipóteses), arquitetura (API, stores, topologia com figura TikZ, colocação dos nós, convenção RTT, lease em B), guião laboratorial reprodutível (comandos reais dos scripts, filtros Wireshark das capturas Cap05-01/02/03) e resultados (calibração, Exp. 5.1, 5.2, 5.3, validade e limitações, implicações para a integração).
