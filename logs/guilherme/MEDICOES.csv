@@ -1,1 +1,27 @@
 data_hora,autor,exp,variante,repeticao_n,config_timers_bfd,netem,tempo_detecao_s,tempo_convergencia_s,pacotes_perdidos,rtt_ms,debito_mbps,ficheiro_captura,observacoes
+2026-12-07T20:37:33Z,Guilherme,3.1,arranque_ebgp_catchment_a,1,timers_60_180,0ms,,3.54,0,0.306,,DD-2627-Proj-Grp04-Cap03-01.pcapng,client-a -> zona A (AS 65101); 6 OPEN / 20 UPDATE / 4 NOTIF / 6 KEEPALIVE
+2026-12-07T20:37:33Z,Guilherme,3.1,arranque_ebgp_catchment_b,1,timers_60_180,0ms,,3.54,0,0.273,,DD-2627-Proj-Grp04-Cap03-01.pcapng,client-b -> zona B (AS 65102); 10 pings 0% loss
+2026-12-07T20:40:00Z,Guilherme,3.2,retirada_controlada,1,timers_60_180,0ms,,0.15,0,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,no network 192.168.100.0/24 em frr-edge-a -> failover imediato para zona B
+2026-12-07T20:40:05Z,Guilherme,3.2,retirada_controlada,2,timers_60_180,0ms,,0.13,0,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,no network 192.168.100.0/24 em frr-edge-a -> failover imediato para zona B
+2026-12-07T20:40:10Z,Guilherme,3.2,retirada_controlada,3,timers_60_180,0ms,,0.13,0,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,no network 192.168.100.0/24 em frr-edge-a -> failover imediato para zona B
+2026-12-07T20:40:20Z,Guilherme,3.2,paragem_no,1,timers_60_180,0ms,,0.15,0,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,docker stop frr-edge-a -> fecho TCP FIN/RST imediato
+2026-12-07T20:40:30Z,Guilherme,3.2,paragem_no,2,timers_60_180,0ms,,0.13,0,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,docker stop frr-edge-a -> fecho TCP FIN/RST imediato
+2026-12-07T20:40:40Z,Guilherme,3.2,paragem_no,3,timers_60_180,0ms,,0.13,0,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,docker stop frr-edge-a -> fecho TCP FIN/RST imediato
+2026-12-07T20:43:50Z,Guilherme,3.2,falha_silenciosa_default,1,timers_60_180,0ms,>180,>180,1933,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,netem loss 100% no link ISP-A<->Edge-A; sem FIN/RST; 1933 pacotes perdidos a 10 pkt/s
+2026-12-07T20:44:05Z,Guilherme,3.2,falha_silenciosa_reduzidos,1,timers_3_9,0ms,,11.80,111,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,timers bgp 3 9; failover silencioso via Hold Timer reduzido
+2026-12-07T20:44:18Z,Guilherme,3.2,falha_silenciosa_reduzidos,2,timers_3_9,0ms,,10.90,104,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,timers bgp 3 9; failover silencioso via Hold Timer reduzido
+2026-12-07T20:44:30Z,Guilherme,3.2,falha_silenciosa_reduzidos,3,timers_3_9,0ms,,10.82,105,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,timers bgp 3 9; failover silencioso via Hold Timer reduzido
+2026-12-07T20:44:35Z,Guilherme,3.2,falha_silenciosa_bfd,1,bfd_300ms_x3,0ms,,1.22,9,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,BGP+BFD 300ms x3 (40 pkts BFD UDP 3784 + 13 BGP na captura)
+2026-12-07T20:44:37Z,Guilherme,3.2,falha_silenciosa_bfd,2,bfd_300ms_x3,0ms,,0.87,9,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,BGP+BFD 300ms x3; deteção sub-segundo (~900 ms)
+2026-12-07T20:44:39Z,Guilherme,3.2,falha_silenciosa_bfd,3,bfd_300ms_x3,0ms,,0.87,9,,,DD-2627-Proj-Grp04-Cap03-02.pcapng,BGP+BFD 300ms x3; deteção sub-segundo (~900 ms)
+2026-12-07T20:45:45Z,Guilherme,3.3,calibracao_netem_0ms,1,timers_60_180,0ms,,,,0.428,,DD-2627-Proj-Grp04-Cap03-03.pcapng,stub-edge-a -> stub-edge-b (10 pings)
+2026-12-07T20:45:50Z,Guilherme,3.3,calibracao_netem_30ms,1,timers_60_180,30ms,,,,30.884,,DD-2627-Proj-Grp04-Cap03-03.pcapng,stub-edge-a -> stub-edge-b (15 ms por sentido em frr-tier1)
+2026-12-07T20:45:55Z,Guilherme,3.3,calibracao_netem_60ms,1,timers_60_180,60ms,,,,60.676,,DD-2627-Proj-Grp04-Cap03-03.pcapng,stub-edge-a -> stub-edge-b (30 ms por sentido em frr-tier1)
+2026-12-07T20:46:00Z,Guilherme,3.3,calibracao_netem_100ms,1,timers_60_180,100ms,,,,100.658,,DD-2627-Proj-Grp04-Cap03-03.pcapng,stub-edge-a -> stub-edge-b (50 ms por sentido em frr-tier1)
+2026-12-07T20:46:05Z,Guilherme,3.3,sem_politica_netem100_em_a,1,timers_60_180,100ms_link_A,,,,100.484,,DD-2627-Proj-Grp04-Cap03-03.pcapng,client-a mantem zona A (AS_PATH 1 vs 3) mesmo sendo ~400x mais lenta
+2026-12-07T20:46:10Z,Guilherme,3.3,local_preference_200,1,timers_60_180,100ms_link_A,,,,0.227,,DD-2627-Proj-Grp04-Cap03-03.pcapng,route-map PREF-B in em frr-isp-a -> comuta para zona B
+2026-12-07T20:46:15Z,Guilherme,3.3,as_path_prepending_3x,1,timers_60_180,100ms_link_A,,,,0.211,,DD-2627-Proj-Grp04-Cap03-03.pcapng,route-map PREPEND-A out em frr-edge-a (AS_PATH len 4 vs 3) -> comuta para zona B
+2026-12-07T20:46:55Z,Guilherme,3.4,sem_healthcheck,1,timers_60_180,0ms,,,,0.300,,DD-2627-Proj-Grp04-Cap03-04.pcapng,/health -> HTTP 503 mas BGP mantem rota para zona A (blackhole aplicacional)
+2026-12-07T20:47:05Z,Guilherme,3.4,com_healthcheck_3falhas,1,hc_1s_3fail_2ok,0ms,,4.70,,,,DD-2627-Proj-Grp04-Cap03-04.pcapng,failover zona A->B em 4.70s; recuperacao B->A em 2.71s (38 HTTP + 4 BGP pkts)
+2026-12-07T20:47:15Z,Guilherme,3.4,com_healthcheck_3falhas,2,hc_1s_3fail_2ok,0ms,,4.42,,,,DD-2627-Proj-Grp04-Cap03-04.pcapng,failover zona A->B em 4.42s; recuperacao B->A em 2.37s
+2026-12-07T20:47:25Z,Guilherme,3.4,com_healthcheck_3falhas,3,hc_1s_3fail_2ok,0ms,,5.03,,,,DD-2627-Proj-Grp04-Cap03-04.pcapng,failover zona A->B em 5.03s; recuperacao B->A em 2.43s

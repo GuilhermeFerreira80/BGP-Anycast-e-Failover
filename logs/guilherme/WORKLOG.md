@@ -4,3 +4,38 @@
 > Formato: ver [`../README.md`](../README.md).
 
 ---
+
+### 2026-12-07 20:56 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** GF2-5 (Capítulo 3 completo — Fase 2 concluída!)
+- **Objetivo:** Redigir o Capítulo 3 completo (`relatorio/Capitulos/capitulo3.tex`): contextualização histórica/tecnológica, descrição aprofundada (BGP-4, Anycast, BFD, `tc netem` e detalhe real de AD/`import-check` no FRR), guião laboratorial com diagrama TikZ da topologia multi-router e tabela de endereçamento, e secção de resultados/discussão baseada integralmente em `logs/guilherme/MEDICOES.csv` e nas 4 capturas `\captura{03}{01..04}`.
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo3.tex`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Validado automaticamente: `0` ocorrências de `\textbf`/`\bfseries` no corpo do texto; todas as 8 chaves `rede:*` existem em `relatorio/bib/rede.bib`; todas as 4 capturas `DD-2627-Proj-Grp04-Cap03-01..04.pcapng` existem em `capturas/`. Compilação final a confirmar no Overleaf.
+- **Próximo passo:** Fases 1 e 2 da Camada 1 100% concluídas! Aguardar o fecho da Fase 2 dos colegas para avançar para a **Fase 3 (Integração, `I3-1` a `I3-5`)**.
+
+### 2026-12-07 20:50 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** GF2-1, GF2-2, GF2-3, GF2-4 (Experiências oficiais 3.1 a 3.4 concluídas)
+- **Objetivo:** Executar todas as experiências oficiais da Camada 1 com scripts reprodutíveis, gravar as 4 capturas Wireshark (`DD-2627-Proj-Grp04-Cap03-01..04.pcapng`) e registar todas as medições reais em `logs/guilherme/MEDICOES.csv`.
+- **Ficheiros alterados:** `scripts/rede/exp31_ebgp_catchments.py`, `scripts/rede/exp32_failover_bfd.py`, `scripts/rede/exp33_netem_policy.py`, `scripts/rede/exp34_healthcheck.py`, `scripts/rede/README.md`, `capturas/DD-2627-Proj-Grp04-Cap03-01.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap03-02.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap03-03.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap03-04.pcapng`, `logs/guilherme/MEDICOES.csv`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:**
+  - **Exp. 3.1 (`Cap03-01.pcapng`, 17 KB):** convergência eBGP `3,54 s`; timers negociados `Hold=180 s / Keepalive=60 s`; `client-a` → `zona A` (`0,306 ms`), `client-b` → `zona B` (`0,273 ms`); `6 OPEN`, `20 UPDATE`, `4 NOTIFICATION`, `6 KEEPALIVE`.
+  - **Exp. 3.2 (`Cap03-02.pcapng`, 390 KB, 40 BFD + 13 BGP pkts):** retirada controlada `0,13–0,15 s` (`0` perdidos); paragem de nó `0,13–0,15 s` (`0` perdidos); falha silenciosa timers `60/180 s` `>180 s` (`1933` perdidos); timers `3/9 s` média `11,17 s` (`106,7` perdidos); **BGP + BFD (`300 ms × 3`)** média `0,99 s` (`9,0` perdidos).
+  - **Exp. 3.3 (`Cap03-03.pcapng`, 1,13 MB, 23 BGP pkts):** calibração `tc netem` `0 / 30 / 60 / 100 ms` → `0,428 / 30,884 / 60,676 / 100,658 ms`; com `100 ms` no link A e sem política, BGP mantém `zona A` (`100,484 ms`); com `local-preference 200` ou `as-path prepending 3x`, comuta para `zona B` (`0,227 ms` / `0,211 ms`).
+  - **Exp. 3.4 (`Cap03-04.pcapng`, 468 KB, 38 HTTP + 4 BGP pkts):** sem *health check*, `/health` devolve `503` mas BGP mantém rota para `zona A`; com `healthcheck_bgp.sh` (`1 s`, 3 falhas / 2 OKs, N=3), *failover* médio `4,72 s` e recuperação média `2,50 s`.
+- **Próximo passo:** Redigir o Capítulo 3 (`relatorio/Capitulos/capitulo3.tex`, tarefa `GF2-5`) com base nestas medições e capturas.
+
+### 2026-12-07 18:10 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** GF1-2 a GF1-7 (validação ao vivo em Docker Desktop — Fase 1 concluída)
+- **Objetivo:** Validar toda a Camada 1 ao vivo em Docker Desktop (29.10.1 / Compose v5.8.1): sessões eBGP, *catchments* *anycast*, encaminhamento *unicast* inter-zona, calibração `netem.sh` e *failover*/recuperação automática via `healthcheck_bgp.sh`.
+- **Ficheiros alterados:** `gns3/configs/frr/frr-edge-a/frr.conf`, `gns3/configs/frr/frr-edge-b/frr.conf`, `scripts/rede/healthcheck_bgp.sh`, `scripts/rede/netem.sh`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:**
+  - **BGP e *catchments* (`GF1-2` a `GF1-5`):** 9 contentores `Up`; `frr-tier1` com 2 vizinhos `Established` (`ISP-A` AS 65001 e `ISP-B` AS 65002); `client-a` → `http://192.168.100.1/` devolve `200 OK` (`X-Zone: A`, `zona A`); `client-b` devolve `200 OK` (`X-Zone: B`, `zona B`); `stub-edge-a` → `http://172.16.2.10/health` devolve `200 OK` (unicast entre LANs das zonas operacional).
+  - **Calibração `netem.sh` (`GF1-7`):** `netem.sh set 60` (`30 ms` por sentido em `frr-tier1`) → `ping` `stub-edge-a` → `172.16.2.10` = `61,076 ms` médio (`min 60,658 / max 61,436 ms`); `netem.sh clear` → `0,478 ms`.
+  - **Health check BGP (`GF1-6`):** Detetado e corrigido detalhe real de FRR: `ip route 192.168.100.0/24 blackhole 250` tinha AD 250 > eBGP AD 20, fazendo o FRR instalar a rota remota na RIB e bloquear o re-anúncio (`inaccessible, import-check enabled`). Corrigido para AD 1 (`blackhole` por omissão) + `MSYS_NO_PATHCONV=1` nos scripts. Revalidado: `ANTES: zona A` → falha `/health` (`HTTP 503`) → retirada automática → `DURANTE_FALHA: zona B` → recuperação `/health` (`HTTP 200`) → reposição automática → `APOS_RECUPERACAO: zona A`.
+- **Próximo passo:** Fase 1 concluída! Avançar para a **Fase 2** (`GF2-1` a `GF2-4`: medições oficiais em `logs/guilherme/MEDICOES.csv` e capturas Wireshark `DD-2627-Proj-Grp04-Cap03-01..04.pcapng`).
+
+### 2026-12-07 17:45 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** GF1-1 a GF1-7 (preparação da Fase 1)
+- **Objetivo:** Montar toda a base da Camada 1 (Network & Routing) segundo o `CONTRATO_INTERFACES.md`: estudo teórico e referências `rede:*`, hierarquia de 5 routers FRR em contentores (`frr-tier1`, `frr-isp-a`, `frr-isp-b`, `frr-edge-a`, `frr-edge-b`), clientes (`client-a`, `client-b`), *stubs* HTTP (`stub-edge-a`, `stub-edge-b` com VIP `192.168.100.1/32` na `lo`), script `healthcheck_bgp.sh` e script `netem.sh` (alinhado com a convenção RTT do Gonçalo).
+- **Ficheiros alterados:** `relatorio/bib/rede.bib`, `gns3/ESTUDO_CAMADA1.md`, `gns3/README.md`, `gns3/docker-compose.yml`, `gns3/configs/frr/daemons`, `gns3/configs/frr/frr-{tier1,isp-a,isp-b,edge-a,edge-b}/frr.conf`, `gns3/stub/{Dockerfile,server.py,entrypoint.sh}`, `gns3/client/{Dockerfile,entrypoint.sh}`, `scripts/rede/{healthcheck_bgp.sh,netem.sh,README.md}`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Ficheiros criados e revistos; ainda não executados em tempo real porque Docker/WSL ainda não estão ativos neste Windows.
+- **Próximo passo:** Subir `gns3/docker-compose.yml` num ambiente com Docker (Docker Desktop/WSL2 ou VM Linux no PVE/GNS3) para validar `GF1-2` a `GF1-7` ao vivo e iniciar a Fase 2 (`GF2-1` a `GF2-4`).
