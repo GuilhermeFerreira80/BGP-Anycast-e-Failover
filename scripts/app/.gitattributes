@@ -1,0 +1,2 @@
+# Scripts shell têm de ter fins de linha LF (CRLF parte o sh no Linux e no Git Bash)
+*.sh text eol=lf

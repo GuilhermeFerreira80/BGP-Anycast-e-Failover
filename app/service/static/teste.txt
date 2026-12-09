@@ -1,0 +1,2 @@
+Ficheiro estatico de teste da Camada 3 (DD-2627 Grp04).
+Servido com Cache-Control: public, max-age=3600 para o proxy edge o poder guardar em cache.

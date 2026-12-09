@@ -5,6 +5,142 @@
 
 ---
 
+### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-4 — Capítulo 5 do relatório
+- **Objetivo:** Escrever `relatorio/Capitulos/capitulo5.tex` com contextualização histórica, teoria (CAP, PACELC, replicação assíncrona/Sentinel, Raft/leaseholder, hipóteses), arquitetura (API, stores, topologia com figura TikZ, colocação dos nós, convenção RTT, lease em B), guião laboratorial reprodutível (comandos reais dos scripts, filtros Wireshark das capturas Cap05-01/02/03) e resultados (calibração, Exp. 5.1, 5.2, 5.3, validade e limitações, implicações para a integração).
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo5.tex`, `relatorio/Inicio/lista_abreviaturas.tex` (+ API, CAP, CPU, CRDB, HTTP, JSON, PACELC, SQL, inseridas por ordem alfabética, sem mexer nas linhas existentes).
+- **Validação / Resultado:**
+  - Todos os números vêm de `MEDICOES.csv` (sem estimativas). Recontados a partir do CSV durante a escrita: 360/360 leituras CockroachDB viram a escrita à 1.ª leitura; Redis precisou de 8–18 / 22–37 / 47–60 leituras a RTT 30 / 60 / 100.
+  - `Cap05-01` reanalisada: o `HINCRBY` chega a redis-a1 a +2874,7 ms e a réplica recebe-o a +2904,9 ms (~30 ms = meio RTT). As "retransmissões" que o Wireshark mostra são o mesmo segmento visto nas duas bridges (documentado no guião).
+  - `Cap05-03` reanalisada: partição a +12,2 s; `SLAVEOF NO ONE` de sentinel-b1 a redis-b1 a +18,4 s (6,2 s depois); reposição a +42,8 s; `SLAVEOF 172.16.2.35` a redis-a1 a +53,9 s (11,1 s depois, coerente com a última escrita perdida ~10,8–11,2 s após a reposição); `PSYNC` → `FULLRESYNC` (histórico de redis-a1 descartado).
+  - Regras do relatório: sem `\textbf` no corpo; capturas com `\captura{05}{NN}`; citações só de `app.bib` e `tc:netem`.
+  - Compilação: `main.tex` compilado em TeX Live 2026 (imagem Docker `texlive/texlive:latest-medium`, numa cópia na pasta temporária) com pdflatex + bibtex (IEEEtran), sem erros, sem citações indefinidas. Tabelas largas do capítulo compactadas (`\footnotesize`, colunas `p{}`); restam 2 avisos *overfull* pequenos (4–13 pt) em parágrafos com citações. Páginas do capítulo inspecionadas visualmente (figura TikZ e tabelas corretas).
+- **Próximo passo:** o Gonçalo deve ler o capítulo e validar a interpretação (especialmente o modelo das idas e voltas da Exp. 5.2 e a discussão de H2). Depois: Fase 3 (integração, I3-3 / Exp. 6.1).
+
+### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** Verificação das Fases 1 e 2 antes do GN2-4 (pedida pelo Gonçalo)
+- **Objetivo:** Confirmar que tudo o que foi feito está correto e é reproduzível antes de escrever o Capítulo 5.
+- **Validação / Resultado:**
+  - Git: branch `goncalo` igual a `origin/goncalo`, sem alterações por enviar; nenhum ficheiro fora da camada do Gonçalo alterado face à `main`; `.sh` guardados com LF.
+  - `MEDICOES.csv`: 14 colunas em todas as linhas, sem duplicados, latências numéricas; contagens coerentes (5.1: 125 Redis = 120 + 5 captura, 360 CockroachDB; 5.2: 480 Redis = 16 × 30, 972 CockroachDB = 32 × 30 + 12 captura; 5.3: 36 válidas + 10 inválidas marcadas; 5 calibração).
+  - Capturas `Cap05-01/02/03`: pcapng válidos (1746 / 12 k / 31 k pacotes), referenciados no CSV.
+  - Reprodutibilidade: `zonas.sh down` + `zonas.sh up` do zero → 13 contentores, 3 nós CockroachDB vivos, primário Redis em A, lease por omissão em `zona-b` (tabelas novas criadas pela app foram para B em ~2 s).
+  - Contrato: `smoke_test.py` "TUDO OK" nos 4 nós com `cockroach` e com `redis`, com RTT 0 e 60 ms; GN1-5 (curl direto a `:8000` de dentro da Zona A) "TUDO OK"; `netem.sh set 60` → RTT médio 60,368 ms; Zona A isolada → `POST` devolve `503` em 2,04 s.
+  - Ambiente: Python 3.12 no PATH; Docker com 16 GB e 24 CPUs, contentores < 1,1 GB no total (os bloqueios da Exp. 5.3 não foram falta de memória).
+- **Correções feitas:** `app/ESCOLHA_BD.md` — estado das hipóteses H1–H3 depois das medições (H2 refutada na forma enunciada: a perda no Redis veio da partição, não da queda do primário); `app/README.md` — documentada `COCKROACH_STATEMENT_TIMEOUT_S`.
+- **Próximo passo:** GN2-4 — Capítulo 5.
+
+### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-3 (Exp. 5.3) + decisão do lease
+- **Decisão do Gonçalo:** *leaseholder* do CockroachDB na **Zona B** para a integração (registado em `app/ESCOLHA_BD.md`, secção 5.1; `zonas.sh up` passa a aplicar `lease_preferences = '[[+region=zona-b]]'` à base de dados `cdn`).
+- **Objetivo:** Queda de uma zona com escritores contínuos nas duas zonas (POST a cada 50 ms, 60 s, sessão própria; falha aos 10 s, recuperação aos ~40 s), RTT 60 ms. Falhas: `queda-A` / `queda-B` (`docker kill` a todos os contentores da zona) e `particao` (interface da Zona A do `wan` em baixo: as duas zonas vivas e isoladas). Redis (lê do primário) e CockroachDB (lease em B). 3 repetições. No fim compara-se o carrinho de cada sessão com as escritas confirmadas (HTTP 201).
+- **Ficheiros alterados:** `scripts/app/{exp53.sh,exp53_escritor.py,exp53_analisar.py}` (novos), `scripts/app/lib_exp.sh` (backend redis "primario"), `app/service/stores.py` (`statement_timeout` 2 s no CockroachDB: sem quórum a app responde 503 em vez de ficar pendurada), `app/wan/Dockerfile` (+ `coreutils`, para `date +%s.%N`), `scripts/app/zonas.sh` (lease em B por omissão), `app/ESCOLHA_BD.md`, `scripts/app/README.md`, `logs/goncalo/MEDICOES.csv` (+46 linhas: 36 válidas + 10 inválidas marcadas), `logs/goncalo/exp53/` (dados brutos), `capturas/DD-2627-Proj-Grp04-Cap05-03.pcapng`.
+- **Problemas do ambiente (não do sistema medido):**
+  1. Em 5 de 23 corridas o Docker Desktop bloqueou a meio: escritores pararam antes dos 60 s e/ou a recuperação foi injetada tarde (até +909,7 s). Corridas marcadas `exp=5.3-invalida` com o motivo (dados brutos mantidos) e repetidas (`r2b`, `r3b`, `r3bb`). A análise passou a validar cada corrida automaticamente.
+  2. Depois das quedas/partições das corridas Redis, o `db-a1` ficou ~25 min fora do cluster CockroachDB apesar de a rede estar reposta; voltou com `docker restart`. A preparação de cada corrida CockroachDB passou a verificar os 3 nós vivos e a reiniciá-los se preciso (antes da corrida, nunca durante).
+  3. As corridas CockroachDB também derrubam o Redis (o Sentinel corre sempre): a reposição do primário Redis em `redis-a1` passou a esperar até 240 s.
+- **Validação / Resultado (18 corridas válidas; indisponibilidade = maior intervalo entre escritas confirmadas com falhas pelo meio):**
+
+  | Base | Falha | Escritor A | Escritor B | Escritas confirmadas perdidas |
+  |---|---|---|---|---|
+  | Redis | queda-A | 33,0–33,5 s (zona em baixo) | 6,1–7,3 s (failover Sentinel) | 0 |
+  | Redis | queda-B | 0 s | 35,5–36,6 s (zona em baixo) | 0 |
+  | Redis | particao | **0 s (nunca falhou)** | 7,0–7,1 s | **A: 827 / 829 / 821** (97,9–99,0 % das confirmadas durante a partição; 216–225 delas **depois** de a rede voltar, até ~11 s, enquanto o primário antigo ainda não tinha sido rebaixado) |
+  | CRDB lease B | queda-A | 38,6–38,8 s (zona em baixo) | **0 s** | 0 |
+  | CRDB lease B | queda-B | 38,0–40,3 s (sem quórum) | 36,0–40,0 s (zona em baixo) | 0 |
+  | CRDB lease B | particao | 32,3–32,5 s (minoria sem quórum: 503) | **0 s** | 0 |
+
+  Nota: no CockroachDB o escritor A só faz ~100 escritas em 60 s porque cada escrita a partir de A custa ~4 RTT com o lease em B (Exp. 5.2). Observadas 1 escrita "aplicada sem confirmação" em algumas corridas (timeout no cliente, mas a escrita ficou na base de dados): resultado ambíguo, sem perda.
+- **Captura `Cap05-03`:** Redis, partição, r1 (a corrida com *split-brain*), duas *bridges*, portas 8000/6379/26379, `-s 200` (5,2 MB).
+- **Próximo passo:** GN2-4 — escrever o Capítulo 5 com os resultados das Exp. 5.1–5.3.
+
+### 2026-12-07 19:00 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-2 (Exp. 5.2)
+- **Objetivo:** Latência de escrita em função do RTT entre zonas (0/30/60/100 ms), para Redis (assíncrono) e CockroachDB (consenso) com o *leaseholder* fixado em B e em A, escrevendo a partir da Zona A e da Zona B, a dois níveis: pela app (`POST /api/cart/items`) e diretamente na base de dados (Redis `HINCRBY` no primário; CockroachDB um `INSERT ... ON CONFLICT` em autocommit no nó da zona de origem). 30 repetições por combinação (48 combinações).
+- **Ficheiros alterados:** `scripts/app/{lib_exp.sh,exp52.sh,exp52_cliente.py,analisar_cap52.py}` (novos), `scripts/app/README.md`, `logs/goncalo/MEDICOES.csv` (+1440 linhas + 12 da captura), `logs/goncalo/exp52_janelas_captura.txt` (novo), `capturas/DD-2627-Proj-Grp04-Cap05-02.pcapng` (novo).
+- **Problemas encontrados no ensaio (corrigidos antes da medição real):** (1) com o cliente ligado às duas zonas, a escrita Redis "a partir de B" não atravessava a WAN (deu ~0,2 ms): o cliente passou a correr só na rede da zona de origem, com rota via `wan`; verificado depois que a escrita direta B → primário em A custa 1 RTT. (2) Um teste rápido manual correu sem netem (caminho do projeto mal calculado com `sh -c`); esses números foram descartados (CSV de ensaio, não o oficial).
+- **Validação / Resultado (mediana da escrita, ms; RTT 0 / 30 / 60 / 100):**
+
+  | Variante | Pela app | BD direta |
+  |---|---|---|
+  | Redis, origem A | 2,10 / 2,15 / 2,34 / 2,67 | 0,42 / 0,28 / 0,31 / 0,30 |
+  | Redis, origem B | 2,63 / 32,91 / 63,27 / 103,25 | 0,38 / 30,61 / 60,56 / 100,60 |
+  | CRDB lease B, origem A | 9,94 / 132,92 / 252,74 / 412,21 | 5,64 / 65,84 / 126,19 / 205,38 |
+  | CRDB lease B, origem B | 9,86 / 8,19 / 9,89 / 7,17 | 4,51 / 4,44 / 3,87 / 3,59 |
+  | CRDB lease A, origem A | 7,73 / 68,55 / 129,67 / 209,72 | 4,19 / 33,65 / 64,01 / 103,96 |
+  | CRDB lease A, origem B | 9,28 / 163,26 / 314,45 / 512,89 | 4,59 / 95,98 / 187,05 / 305,75 |
+
+  Em RTTs: Redis 0 (origem A) ou 1 RTT (origem B, pedido ao primário em A). CockroachDB pela app: lease B/origem A ≈ 4, lease B/origem B ≈ 0, lease A/origem A ≈ 2, lease A/origem B ≈ 5. BD direta (uma instrução em autocommit): ≈ 2 / 0 / 1 / 3. A transação da app (INSERT + SELECT + COMMIT) custa mais 1–2 RTT do que uma escrita única.
+  Leaseholder verificado no fim de cada série: nunca saiu da zona fixada. Sem escritas com erro.
+- **Captura `Cap05-02`:** CockroachDB, RTT 60, bridge da Zona B, porta 26257, 3 escritas pela app por cenário (lease B/A × origem A/B), 7,7 MB. `exp52.sh analisar` (trocas comuns às 3 escritas, agrupadas em rondas): **4 / 0 / 2 / 5 idas e voltas pela WAN**, o que coincide com as latências medidas (ex.: lease B/origem A: trocas a +32, +93, +155, +217 ms, espaçadas de ~1 RTT). Com lease B/origem B, nenhuma troca na WAN: o quórum (db-b1 + db-b2) é local; só passa uma replicação para A (~887 B) que a escrita não espera.
+- **Próximo passo:** decidir a posição do lease para a integração (Exp. 6.1); GN2-3 (Exp. 5.3, queda de uma zona).
+
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-1 (Exp. 5.1) — variantes com *leaseholder* fixado
+- **Objetivo:** Decisão do Gonçalo: controlar a posição do *leaseholder* do CockroachDB (`lease_preferences`) para que não mude a meio de uma série, e medir as duas posições como variantes (lease em B e lease em A), 30 repetições × RTT 0/30/60/100.
+- **Ficheiros alterados:** `scripts/app/exp51.sh` (comando `lease <zona-a|zona-b> [n]`; `resumo` agrupa por variante e calcula a mediana corretamente), `scripts/app/README.md`, `logs/goncalo/MEDICOES.csv` (+240 linhas, variante `lease fixado em zona-b` / `lease fixado em zona-a`).
+- **Nota técnica:** o CockroachDB só aceita `lease_preferences` com `constraints` explícitas; usou-se `constraints = '[]'` (sem restrições à colocação das réplicas). O lease mudou em 2–12 s e foi verificado no fim de cada série (`SHOW RANGES FROM DATABASE cdn WITH DETAILS`): nunca saiu da zona fixada.
+- **Correção:** a mediana do `resumo` anterior usava o elemento inferior quando n é par; as medianas da entrada das 17:50 são esse elemento (ex.: Redis RTT 30: 15,169 → mediana correta 15,194 ms). Os dados brutos não mudaram.
+- **Validação / Resultado (mediana atraso até B ver / mediana escrita, ms):**
+
+  | RTT | Redis | CRDB lease em B | CRDB lease em A |
+  |---|---|---|---|
+  | 0 | 1,423 / 2,219 | 2,671 / 9,084 | 2,925 / 7,496 |
+  | 30 | 15,194 / 2,006 | 2,866 / 130,394 | 33,941 / 68,445 |
+  | 60 | 30,264 / 1,893 | 2,842 / 250,434 | 63,853 / 128,094 |
+  | 100 | 50,272 / 1,879 | 2,991 / 411,072 | 104,011 / 207,961 |
+
+  No CockroachDB a leitura em B viu sempre o item à 1.ª leitura (o "atraso" é a duração dessa leitura). Lease em B: leitura em B local, escrita a partir de A ≈ 4 × RTT. Lease em A: escrita ≈ 2 × RTT, leitura em B ≈ RTT + ~3 ms. Os valores da série "lease livre" a RTT 100 (reps 8–30) coincidem com o regime "lease em A", o que suporta a explicação da mudança de *leaseholder*.
+- **Próximo passo:** GN2-2 (Exp. 5.2): decompor a latência de escrita (quantas idas e voltas WAN por transação) e decidir a posição do lease para a integração (Exp. 6.1).
+
+### 2026-12-07 17:50 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN2-1 (Exp. 5.1)
+- **Objetivo:** Medir o atraso entre a confirmação de uma escrita na Zona A (`POST` em `app-a1`) e a primeira leitura na Zona B (`GET` em `app-b1`) que a vê, para Redis (B lê da réplica local `redis-b1`) e CockroachDB, com RTT inter-zona 0/30/60/100 ms, 30 repetições cada. Cliente num contentor ligado às duas zonas (`172.16.1.100` + `172.16.2.100`): só a replicação atravessa a WAN; mesmo relógio para escrita e leitura.
+- **Ficheiros alterados:** `scripts/app/exp51.sh`, `scripts/app/exp51_cliente.py` (novos); `app/wan/Dockerfile` (+ `tshark`/`dumpcap`); `scripts/app/README.md`; `logs/goncalo/MEDICOES.csv` (+240 linhas de medição + 5 da captura); `capturas/DD-2627-Proj-Grp04-Cap05-01.pcapng` (novo).
+- **Validação / Resultado (mediana do atraso; escrita média):**
+  - Redis: RTT 0 → 1,408 ms; 30 → 15,169; 60 → 30,229; 100 → 50,251 ms. Escrita ~2,2–2,4 ms em todos os RTT. O atraso acompanha metade do RTT (tempo de ida da replicação assíncrona); a escrita não depende do RTT.
+  - CockroachDB: a leitura na Zona B viu o item **sempre à 1.ª leitura** (120/120). RTT 0/30/60: "atraso" (= duração da leitura) 2,8–3,2 ms, escrita 11,4 / 130,9 / 251,7 ms (o custo do consenso fica na escrita).
+  - CockroachDB, RTT 100: **mudança de regime a meio da série.** Reps 1–6: escrita ~409–422 ms, leitura B ~3 ms; reps 8–30: escrita ~209–215 ms, leitura B ~103–105 ms (rep 7 transitória: 511,6 / 104,0; rep 18: leitura 271,9 ms). Verificado após a série com `SHOW RANGES ... WITH DETAILS`: o *leaseholder* do range de `cart_items`/`sessions` está em `region=zona-a` (réplicas: 2 em B, 1 em A). Interpretação (a confirmar): o CockroachDB moveu o *lease* para a zona de onde vinham as escritas. A mediana desta combinação mistura os dois regimes e não deve ser usada sozinha.
+  - Captura `Cap05-01`: Redis, RTT 60 ms, 5 repetições (atraso 29,8–30,7 ms), 1746 pacotes, 5,49 s, nas duas *bridges* (portas 8000 e 6379). Os pacotes que atravessam o router aparecem nas duas interfaces, por isso o Wireshark marca "retransmissões espúrias" que não são reais.
+- **Próximo passo:** Decidir com o Gonçalo se se fixa o *leaseholder* (`lease_preferences`) e se repete o CockroachDB com o *lease* controlado (em B e em A) como variantes; depois GN2-2 (Exp. 5.2).
+
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-5 + decisão sobre o GN1-4
+- **Objetivo:** (1) Decisão do Gonçalo: os níveis 0 / 30 / 60 / 100 ms do plano são o **RTT** entre zonas. (2) GN1-5: testar a app diretamente nos nós (`:8000`, IPs do contrato), sem proxy nem BGP.
+- **Ficheiros alterados:** `scripts/app/netem.sh` (`set` passa a receber o RTT e aplica metade em cada sentido), `logs/goncalo/MEDICOES.csv` (coluna `netem_inter_zona_ms` das 5 linhas `calib-netem` convertida para RTT alvo: 0/30/60/100/60; medições e observações inalteradas), `app/README.md`, `scripts/app/README.md`, `app/ESCOLHA_BD.md`.
+- **Validação / Resultado:** `netem.sh set 30` → RTT médio 30,317 ms; `set 60` → RTT médio 63,281 ms (máx. 90,327 ms num pacote isolado; verificação, não registada como medição). GN1-5: cliente em `172.16.1.100` (Zona A) → `curl -i http://172.16.2.21:8000/api/whoami` 200 com `X-App-Node: app-b1`, `X-Zone: B`, `Cache-Control: no-store`, `Set-Cookie: SESSIONID`; `smoke_test.py` aos 4 nós em `:8000` "TUDO OK", incluindo sessão partilhada entre zonas (backend CockroachDB).
+- **Próximo passo:** Fase 1 concluída. Comunicar a convenção RTT ao Guilherme e ao Rodrigo. Fase 2 — GN2-1 (Exp. 5.1).
+
+### 2026-12-07 17:25 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-4
+- **Objetivo:** Simular a latência WAN entre zonas com `tc netem` no router `wan` (saída das duas interfaces, por isso o valor é por sentido e o RTT ≈ 2×) e verificar que o atraso é efetivamente aplicado.
+- **Ficheiros alterados:** `scripts/app/netem.sh` (novo), `scripts/app/README.md`, `app/README.md`, `logs/goncalo/MEDICOES.csv` (5 linhas de calibração).
+- **Validação / Resultado:** Ping `app-a1` → `db-b1` (20 pacotes): 0 / 15 / 30 / 50 ms por sentido → RTT médio 0,087 / 30,178 / 60,282 / 100,168 ms (mdev ≤ 0,145 ms). Com 30 ms ± 5 ms + 1% de perda: RTT médio 59,301 ms, mdev 7,714 ms, 2% de perda (50 pacotes). `smoke_test.py` "TUDO OK" com RTT 100 ms nos dois *backends*. Ambiente deixado com `STATE_BACKEND=cockroach` e sem netem.
+- **Decisão a confirmar:** o plano fala em "netem 0 / 30 / 60 / 100 ms"; proposta: interpretar como **RTT** entre zonas (`set 0/15/30/50`), por ser comparável com o RTT real entre regiões da experiência IaaS do Rodrigo (RA2-3).
+- **Próximo passo:** Fase 1 concluída. Fase 2 — GN2-1 (Exp. 5.1, atraso de replicação A → B), com captura `Cap05-01`.
+
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-3
+- **Objetivo:** Ambiente `docker compose` com as 2 zonas nos IPs do contrato: 4 nós de app, CockroachDB com 3 nós (maioria na Zona B), Redis primário (A) + réplica (B) + 3 Sentinels (quórum 2), e um router `wan` em `172.16.1.1`/`172.16.2.1` por onde passa todo o tráfego entre zonas (ponto onde o GN1-4 aplica o `netem`).
+- **Ficheiros alterados:** `app/docker-compose.yml`, `app/wan/Dockerfile`, `scripts/app/zonas.sh`, `scripts/app/.gitattributes` (novos); `app/README.md`, `scripts/app/README.md`.
+- **Validação / Resultado:** `zonas.sh up` arranca 13 contentores; `traceroute` de `app-a1` para `db-b1` passa por `172.16.1.1`; CockroachDB com 3 nós vivos (`region=zona-a` / `zona-b`); Sentinel com `num-other-sentinels 2`, `quorum 2`. `smoke_test.py` nos 4 nós: "TUDO OK" com `cockroach` e com `redis`. Teste funcional de *failover* Redis: `docker stop redis-a1` → o Sentinel promoveu `redis-b1` (`172.16.2.35`) e a app aceitou escritas (`HTTP 201`) sem reiniciar; ao voltar, `redis-a1` regressou como réplica (após `zonas.sh rotas`). Teste funcional, não é medição (tempos não registados).
+- **Próximo passo:** GN1-4 — script `tc netem` no router `wan` (0 / 30 / 60 / 100 ms) e verificação do RTT entre zonas.
+
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-2
+- **Objetivo:** App *stateful* (carrinho) em FastAPI com a API do contrato (4.1) e armazenamento do estado com dois *backends* intermutáveis (`STATE_BACKEND=redis|cockroach`).
+- **Ficheiros alterados:** `app/service/{main.py,stores.py,requirements.txt,Dockerfile,static/teste.txt}` (novos), `scripts/app/smoke_test.py` (novo), `app/README.md`, `scripts/app/README.md`.
+- **Validação / Resultado:** Imagem `grp04-app` construída. Teste com `redis:7.4` e `cockroachdb/cockroach:v24.3.5` (nó único, `--insecure`), 2 nós de app por *backend* (zonas A e B): `smoke_test.py` "TUDO OK" nos dois *backends* (endpoints, códigos, cabeçalhos `X-App-Node`/`X-Zone`/`Cache-Control`, cookie `SESSIONID`, sessão partilhada entre nós). Com a base de dados parada: `/health` → 503 e `/api/cart` → 503; com o CockroachDB reposto, `/health` volta a 200 sem reiniciar a app. Contentores de teste removidos. Redis com Sentinel ainda não testado (fica para GN1-3). Sem medições.
+- **Próximo passo:** GN1-3 — `docker compose` com as 2 zonas (IPs do contrato), 3 nós CockroachDB e Redis primário/réplica + 3 Sentinels.
+
+### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** GN1-1 (e preparação do ambiente)
+- **Objetivo:** Instalar o ambiente local (Python 3.12.10, WSL2, Docker Desktop: Engine 29.10.1, Compose v5.8.1) e estudar CAP/PACELC, replicação síncrona vs assíncrona, Raft, Galera e Redis para escolher a base de dados distribuída.
+- **Ficheiros alterados:** `app/ESCOLHA_BD.md` (novo: estudo, comparação, decisão e colocação dos nós), `relatorio/bib/app.bib` (13 referências `app:`), `app/README.md`.
+- **Decisão proposta:** CockroachDB (CP, Raft) como *backend* principal + Redis assíncrono com Sentinel (AP) como *backend* de comparação, escolhidos por `STATE_BACKEND`; Galera descartado (equivalente ao CockroachDB em CAP/PACELC). 3 nós CockroachDB com maioria na Zona B (`db-a1`, `db-b1`, `db-b2`) para sobreviver à queda da Zona A na Exp. 6.1.
+- **Validação / Resultado:** `docker run hello-world` OK. Sem medições (apenas estudo). Decisão a validar pelo Gonçalo e a comunicar ao grupo.
+- **Próximo passo:** GN1-2 — app FastAPI com a API do contrato e camada de armazenamento `RedisStore` / `CockroachStore`.
+
 ### 2026-12-07 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** G0-1
 - **Objetivo:** Organizar o trabalho para que os 3 elementos trabalhem de forma independente: uma camada por pessoa, contrato de interfaces fixo (IPs, portas, API, *stubs*) e integração só no fim.
