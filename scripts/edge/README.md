@@ -70,3 +70,14 @@ Automatiza a gravação das capturas no padrão obrigatório do Grupo 04 (`captu
 .\scripts\edge\captura_tshark.ps1 -Exp 4.2 -Inspect
 ```
 
+### 5. Validação da Fase 3 — Integração `I3-2` (`test_integracao_edge.sh`)
+Valida em `edge-a` e `edge-b` (no stack integrado) o VIP `192.168.100.1/32` na `lo`, as rotas por omissão via `172.16.1.1`/`172.16.2.1`, `GET http://192.168.100.1/health`, `/static/teste.txt` (`MISS` → `HIT`), `/api/whoami` (*stickiness* 5/5 com `SERVERID` contra os nós `app-*` reais) e, se `client-a`/`client-b` estiverem ativos, o acesso ponta a ponta via BGP *anycast*:
+
+```bash
+# Validação completa no stack integrado
+bash scripts/edge/test_integracao_edge.sh
+
+# Apenas validação de rede (VIP na lo + rotas default, sem apps levantadas)
+bash scripts/edge/test_integracao_edge.sh --only-network
+```
+
