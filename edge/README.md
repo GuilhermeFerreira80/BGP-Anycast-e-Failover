@@ -52,13 +52,14 @@ docker compose down
 
 ## Fase 3 — Integração (`I3-2`, sem *stubs*)
 
-O ficheiro `edge/docker-compose.integrado.yml` e a imagem `edge/haproxy/Dockerfile` (`grp04-edge:latest`) preparam os dois proxies reais para o stack integrado (substituindo `stub-edge-a` e `stub-edge-b` do Guilherme):
-- **`edge-a` (`172.16.1.10`, `net-zona-a`):** `cap_add: [NET_ADMIN]`, `ANYCAST_VIP=192.168.100.1/32` na `lo`, `GATEWAY_IP=172.16.1.1` (`frr-edge-a`), encaminhando para `app-a1` (`172.16.1.21:8000`) e `app-a2` (`172.16.1.22:8000`). Estatísticas locais em `127.0.0.1:8404/stats`.
-- **`edge-b` (`172.16.2.10`, `net-zona-b`):** `cap_add: [NET_ADMIN]`, `ANYCAST_VIP=192.168.100.1/32` na `lo`, `GATEWAY_IP=172.16.2.1` (`frr-edge-b`), encaminhando para `app-b1` (`172.16.2.21:8000`) e `app-b2` (`172.16.2.22:8000`). Estatísticas locais em `127.0.0.1:8405/stats`.
+O ficheiro `edge/docker-compose.integrado.yml` (`name: grp04-edge`) e a imagem `edge/haproxy/Dockerfile` (`grp04-edge:latest`) ligam-se diretamente às redes externas **`grp04-zona-a`** e **`grp04-zona-b`** criadas pela Camada 1 (`I3-1`), substituindo `stub-edge-a` e `stub-edge-b`:
+- **`edge-a` (`172.16.1.10`, `grp04-zona-a`):** `cap_add: [NET_ADMIN]`, `ANYCAST_VIP=192.168.100.1/32` na `lo`, `GATEWAY_IP=172.16.1.1` (`frr-edge-a`), encaminhando para `app-a1` (`172.16.1.21:8000`) e `app-a2` (`172.16.1.22:8000`). Estatísticas locais em `127.0.0.1:8404/stats`.
+- **`edge-b` (`172.16.2.10`, `grp04-zona-b`):** `cap_add: [NET_ADMIN]`, `ANYCAST_VIP=192.168.100.1/32` na `lo`, `GATEWAY_IP=172.16.2.1` (`frr-edge-b`), encaminhando para `app-b1` (`172.16.2.21:8000`) e `app-b2` (`172.16.2.22:8000`). Estatísticas locais em `127.0.0.1:8405/stats`.
 - `timeout check` foi ajustado para `3s` em `edge/haproxy/haproxy.cfg` para manter margem acima do `statement_timeout` de `2s` do CockroachDB na Camada 3, e a porta `8080` não é publicada no host no modo integrado para não colidir com a consola web do `db-b1` (`8080:8080`).
 
-Validação da Camada 2 no stack integrado:
+Arranque e validação no stack integrado (após `bash scripts/rede/integracao_rede.sh up`):
 
 ```bash
+docker compose -f edge/docker-compose.integrado.yml up -d --build
 bash scripts/edge/test_integracao_edge.sh
 ```

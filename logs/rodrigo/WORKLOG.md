@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-09 23:58 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** I3-2 + RA2-4 (alinhamento de redes com `I3-1` e correção LaTeX)
+- **Objetivo:** Alinhar `edge/docker-compose.integrado.yml` (`name: grp04-edge`) com as redes externas fixas criadas pelo Guilherme em `I3-1` (`grp04-zona-a` e `grp04-zona-b`, evitando erro `Pool overlaps`), corrigir `\text{RTT}` → `\mathrm{RTT}` na linha 331 de `relatorio/Capitulos/capitulo4.tex` (sinalizado pelo Gonçalo) e corrigir três ocorrências de `(~...)` para `($\approx ...$)`.
+- **Ficheiros alterados:** `edge/docker-compose.integrado.yml`, `edge/README.md`, `relatorio/Capitulos/capitulo4.tex`, `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:** `docker compose -f edge/docker-compose.integrado.yml config` válido; `0` macros `amsmath` e `0` `\textbf` em `capitulo4.tex`.
+- **Próximo passo:** Merge de `I3-1` e `I3-2` na `main`, aguardar `I3-3` do Gonçalo ligado a `grp04-zona-a`/`grp04-zona-b` e executar a Exp. 6.1 (`I3-4`).
+
 ### 2026-12-09 23:45 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** I3-2 (Fase 3 — Preparação da Camada 2 para Integração)
 - **Objetivo:** Preparar o arranque integrado de `edge-a` (`172.16.1.10`) e `edge-b` (`172.16.2.10`) com `haproxy:3.0-alpine` e `edge/haproxy/haproxy.cfg` (sem *stubs*), configurando `cap_add: [NET_ADMIN]`, VIP *anycast* `192.168.100.1/32` na `lo`, rota por omissão via `172.16.1.1` / `172.16.2.1`, apontando para os nós `app-a1/a2` e `app-b1/b2` reais e evitando colisão com a porta `8080` da UI do CockroachDB (`db-b1`).
