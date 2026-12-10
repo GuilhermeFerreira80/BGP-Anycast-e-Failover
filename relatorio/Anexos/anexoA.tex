@@ -1,6 +1,108 @@
-
 % Anexo A - Configurações e Estrutura do Laboratório
+% RESPONSÁVEL: Guilherme Ferreira (F4-3)
 %--------------------------------------
-\section*{Anexo A --- Configurações e Estrutura do Laboratório}
+\section*{Anexo A --- Configurações, Estrutura do Repositório e Reprodução}
 
-\preencher{a completar durante a implementação: ficheiro de topologia GNS3 (\texttt{.gns3}), \textit{appliance} FRRouting exportada (\texttt{.gns3a}), ficheiros de configuração FRR de cada router (\texttt{frr.conf} obtidos via \texttt{vtysh} a partir da consola GNS3), \textit{scripts} de injeção de falhas e de medição, e a estrutura de pastas entregue (\texttt{relatorio/}, \texttt{lab/} com o projeto GNS3 completo, \texttt{captures/}, \texttt{README.md} com as instruções de importação e reprodução da topologia no GNS3).}
+\subsection*{A.1 Estrutura do Repositório}
+
+Todo o código, configurações, \textit{scripts}, medições reais e capturas Wireshark do Grupo~04 encontram-se organizados no repositório Git (\url{https://github.com/GuilhermeFerreira80/BGP-Anycast-e-Failover}), estruturado por camada de responsabilidade:
+
+\begin{lstlisting}
+ProjetoAuto/
+  gns3/          # Camada 1: docker-compose(.integrado).yml, configs/frr/, client/, stub/
+  edge/          # Camada 2: docker-compose(.integrado).yml, haproxy/, stub/, IAAS_GUIA.md
+  app/           # Camada 3: docker-compose(.integrado).yml, service/ (FastAPI), ESCOLHA_BD.md
+  scripts/
+    rede/        # integracao_rede.sh, netem.sh, healthcheck_bgp.sh, exp31..34, exp61
+    edge/        # test_contrato.sh, test_integracao_edge.sh, exp41, exp42, captura_tshark.ps1
+    app/         # zonas.sh, integracao_app.sh, netem.sh, smoke_test.py, exp51..53
+  capturas/      # 13 capturas Wireshark (.pcapng) no padrao DD-2627-Proj-Grp04-CapXX-NN
+  logs/          # WORKLOG.md, REGISTO_IA.md e MEDICOES.csv por membro + integracao/
+  docs/          # PLANO_TRABALHO.md, CONTRATO_INTERFACES.md, GUIAO_LABORATORIAL.md
+  relatorio/     # Codigo fonte LaTeX (main.tex, Capitulos/, Inicio/, Anexos/, bib/)
+\end{lstlisting}
+
+\subsection*{A.2 Inventário de Capturas Wireshark Entregues}
+
+A Tabela~\ref{tab:anexo:capturas} reúne todas as treze capturas \texttt{.pcapng} presentes na pasta \texttt{capturas/} e referenciadas nos Capítulos~3 a~6.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Inventário completo das capturas Wireshark do Grupo~04.}
+\label{tab:anexo:capturas}
+\begin{tabular}{p{5.5cm}cp{7.3cm}}
+\toprule
+Ficheiro & Cap. & Evento capturado \\
+\midrule
+\captura{03}{01} & 3 & Arranque eBGP (\texttt{OPEN}, \texttt{UPDATE}, \texttt{KEEPALIVE}) e \textit{catchments} \\
+\captura{03}{02} & 3 & \textit{Failover} BGP + BFD (UDP~3784) e retirada de rotas \\
+\captura{03}{03} & 3 & \texttt{tc netem}, \texttt{local-preference}, \texttt{as-path prepending} e \texttt{ROUTE-REFRESH} \\
+\captura{03}{04} & 3 & Falha aplicacional (\texttt{HTTP 503}) e retirada BGP via \texttt{healthcheck\_bgp.sh} \\
+\captura{04}{01} & 4 & Transição de cache HTTP (\texttt{MISS} $\rightarrow$ \texttt{HIT}) e cabeçalho \texttt{Age} \\
+\captura{04}{02} & 4 & \textit{Stickiness} (\texttt{SERVERID}), \textit{failover} de \textit{backend} e \texttt{/health} $\rightarrow$ \texttt{503} \\
+\captura{04}{03} & 4 & RTT real IaaS Azure (\texttt{spaincentral} $\leftrightarrow$ \texttt{polandcentral}, ICMP e HTTP) \\
+\captura{05}{01} & 5 & Replicação inter-zona Zona~A $\rightarrow$ Zona~B (CockroachDB e Redis) \\
+\captura{05}{02} & 5 & Latência de escrita em função do RTT \texttt{tc netem} (0--100~ms) \\
+\captura{05}{03} & 5 & Queda de zona, partição de rede e comportamento de quórum (CAP) \\
+\captura{06}{01} & 6 & Integração (Rede): queda BFD, retirada BGP e desvio \texttt{client-a} A $\rightarrow$ B \\
+\captura{06}{02} & 6 & Integração (Edge): tráfego redirecionado em \texttt{edge-b} e emissão de \texttt{SERVERID} \\
+\captura{06}{03} & 6 & Integração (App): preservação do carrinho em \texttt{app-b1} e SQL CockroachDB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{A.3 Configurações de Referência FRRouting (Camada 1)}
+
+As configurações completas dos cinco routers residem em \texttt{gns3/\allowbreak configs/\allowbreak frr/}. Apresentam-se os excertos de \texttt{frr-tier1} (AS~65000) e \texttt{frr-edge-a} (AS~65101; \texttt{frr-edge-b} é simétrico com AS~65102 e sub-rede \texttt{172.16.2.0/24}):
+
+\begin{lstlisting}[caption={Excerto de \texttt{frr-tier1/frr.conf} e \texttt{frr-edge-a/frr.conf} (FRRouting 10.3.1)}]
+! --- frr-tier1 (AS 65000) ---
+router bgp 65000
+ bgp router-id 10.0.1.1
+ no bgp ebgp-requires-policy
+ neighbor 10.0.1.2 remote-as 65001
+ neighbor 10.0.2.2 remote-as 65002
+ address-family ipv4 unicast
+  neighbor 10.0.1.2 activate
+  neighbor 10.0.2.2 activate
+ exit-address-family
+
+! --- frr-edge-a (AS 65101) ---
+ip route 192.168.100.1/32 172.16.1.10
+ip route 192.168.100.0/24 blackhole
+router bgp 65101
+ bgp router-id 172.16.1.1
+ no bgp ebgp-requires-policy
+ neighbor 10.1.1.1 remote-as 65001
+ address-family ipv4 unicast
+  network 172.16.1.0/24
+  network 192.168.100.0/24
+  neighbor 10.1.1.1 activate
+ exit-address-family
+\end{lstlisting}
+
+\subsection*{A.4 Instruções de Reprodução do Ambiente Integrado (3 Camadas)}
+
+Pré-requisitos: Docker Engine (ou Docker Desktop com WSL2), Python~3.12+ e Wireshark/\texttt{tshark}. A partir da raiz do repositório:
+
+\begin{lstlisting}[caption={Sequência de comandos para reproduzir o ambiente integrado e a Exp.~6.1}]
+# 1. Camada 1 (Rede: 5 routers FRR, redes grp04-zona-a/b, clientes e BFD 300ms x3)
+./scripts/rede/integracao_rede.sh up
+./scripts/rede/integracao_rede.sh bfd-on
+
+# 2. Camada 3 (App FastAPI + CockroachDB 3 nos + Redis Sentinel, rotas via FRR)
+./scripts/app/integracao_app.sh up
+
+# 3. Camada 2 (Proxies HAProxy edge-a e edge-b com VIP 192.168.100.1/32 na lo)
+docker compose -f edge/docker-compose.integrado.yml up -d --build
+
+# 4. Validacao ponta a ponta e execucao da Experiencia 6.1 (com tc netem 60 ms)
+./scripts/edge/test_integracao_edge.sh
+python scripts/rede/exp61_integracao.py
+
+# 5. Paragem e limpeza completa dos 21 contentores
+docker compose -f edge/docker-compose.integrado.yml down
+./scripts/app/integracao_app.sh down
+./scripts/rede/integracao_rede.sh down
+\end{lstlisting}
