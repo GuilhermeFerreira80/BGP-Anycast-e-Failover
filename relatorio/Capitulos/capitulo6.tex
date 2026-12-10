@@ -51,5 +51,81 @@ Na segunda variante da Experiência~6.1 (paragem total de \texttt{app-a1} e \tex
 % === FIM secção Rodrigo ===
 
 % === INÍCIO secção Gonçalo (app) ===
-% \section{Preservação do Estado da Aplicação}
+% Valores: logs/integracao/MEDICOES.csv (Exp. 6.1), logs/goncalo/MEDICOES.csv (exp "6.1-diag")
+% e captura Cap06-03 (tcpdump no namespace de rede de app-b1, repetição 1 da variante BFD).
+\section{Preservação do Estado da Aplicação}\label{sec:int:app}
+
+O objetivo da camada de aplicação na Experiência~6.1 é que o desvio geográfico seja invisível para o estado do utilizador: o carrinho criado na Zona~A tem de ser lido, intacto, na Zona~B, com o mesmo \textit{cookie} \texttt{SESSIONID}. No ambiente integrado (\texttt{app/\allowbreak docker-\allowbreak compose.\allowbreak integrado.yml}) os nós de aplicação e os três nós CockroachDB entram nas LANs \texttt{grp04-zona-a} e \texttt{grp04-zona-b}, e cada contentor encaminha o tráfego para a outra zona e para os clientes através do router FRR da sua zona (\texttt{172.16.<z>.1}). Assim, a replicação Raft entre zonas atravessa os cinco routers e o \texttt{tc netem} do \texttt{frr-tier1}. Antes do ensaio, o \textit{script} \texttt{scripts/\allowbreak app/\allowbreak integracao\_\allowbreak app.sh verificar} confirmou o caminho \texttt{app-a1} $\rightarrow$ \texttt{db-b1} com seis saltos (\texttt{172.16.1.1}, \texttt{10.1.1.1}, \texttt{10.0.1.1}, \texttt{10.0.2.2}, \texttt{10.2.1.2}, \texttt{172.16.2.31}) e um RTT de 60,366~ms com o \texttt{netem} a 60~ms. A base de dados mantém as decisões do Capítulo~\ref{cap:app}: maioria dos nós na Zona~B e \texttt{lease\_preferences} da base de dados \texttt{cdn} na Zona~B.
+
+\subsection{Resultado: o carrinho foi preservado em todos os ensaios}
+
+Nas quatro execuções da Experiência~6.1 (Tabela~\ref{tab:int:exp61}), a primeira resposta \texttt{200} vinda da Zona~B devolveu o mesmo \texttt{session\_id} e exatamente os mesmos artigos que existiam antes da falha (\texttt{estado\_preservado=True} nas quatro linhas de \texttt{logs/\allowbreak integracao/\allowbreak MEDICOES.csv}). Na captura \captura{06}{03}, a resposta \texttt{200} de \texttt{app-b1} ao primeiro pedido bem-sucedido tem o corpo seguinte, com os dois artigos escritos na Zona~A por \texttt{app-a2} antes da falha:
+
+\begin{lstlisting}
+{"session_id":"47c88f67404a4952aa219c36ea5d0728",
+ "items":[{"item":"router-frr","qty":1},{"item":"switch-l3","qty":2}]}
+\end{lstlisting}
+
+\noindent Isto acontece porque a aplicação não guarda estado: o \texttt{app-b1} nunca tinha visto aquela sessão e limitou-se a lê-la do CockroachDB. A captura mostra também que o \texttt{app-b1} falou apenas com o nó local \texttt{db-b1} (238 tramas na porta 26257, nenhuma para \texttt{db-a1} ou \texttt{db-b2}). A garantia de que o valor lido é o mais recente vem do consenso Raft e do \textit{leaseholder}, e não de qualquer replicação feita pela aplicação.
+
+Foi esta a razão para escolher o CockroachDB em vez do Redis para a integração. Na Experiência~5.3, uma partição com o Redis e o Sentinel fez perder entre 821 e 829 escritas já confirmadas ao cliente. Na Experiência~6.1, a falha do enlace isola a Zona~A do resto da rede, o que é, para a base de dados, uma partição. Como a maioria (dois de três nós) está na Zona~B, o lado que fica com o tráfego é o lado que tem quórum, e nenhuma escrita confirmada se perde.
+
+\subsection{Decomposição da interrupção da repetição 1}
+
+A repetição~1 da falha de enlace teve uma interrupção de 8,69~s, contra 1,64~s nas repetições~2 e~3. A captura \captura{06}{03} (430 tramas em 16,1~s, gravadas no \textit{namespace} de rede de \texttt{app-b1}) mostra que a maior parte desse tempo foi passada dentro da camada de aplicação, à espera da base de dados. A Tabela~\ref{tab:int:cap0603} resume a sequência. Os instantes são relativos ao início da captura e os valores de \texttt{Server-Timing} são os enviados pela própria aplicação.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Sequência observada em \texttt{app-b1} na repetição~1 (captura \captura{06}{03})}\label{tab:int:cap0603}
+\begin{tabular}{p{1.6cm} p{11.2cm}}
+\toprule
+Instante (s) & Evento \\
+\midrule
+2,318 & Chega a \texttt{app-b1} o primeiro \texttt{GET /api/cart} de \texttt{client-a} desviado para a Zona~B (via \texttt{edge-b}), com o \texttt{SESSIONID} original. \\
+2,322 & \texttt{app-b1} envia ao \texttt{db-b1} o \texttt{SELECT item, qty FROM cart\_items WHERE session\_id = \$1}. O \texttt{db-b1} não responde. \\
+3,968 e 5,750 & Chegam mais dois \texttt{GET /api/cart}; os respetivos \texttt{SELECT} ficam igualmente sem resposta. Neste intervalo, \texttt{SELECT 1} em ligações novas ao mesmo \texttt{db-b1} responde em cerca de 1~ms: o nó está vivo, mas o intervalo de dados do carrinho não está acessível. \\
+7,541 & Quarto \texttt{GET /api/cart} e respetivo \texttt{SELECT}. \\
+8,872 & O \texttt{db-b1} devolve ao mesmo tempo três erros \texttt{query execution canceled due to statement timeout} (às consultas de 2,32, 3,97 e 5,75~s). \\
+8,898--8,908 & \texttt{app-b1} responde \texttt{503} aos três pedidos (\texttt{Server-Timing}: 6583, 4944 e 3151~ms). \\
+9,042 & O quarto \texttt{SELECT} devolve as duas linhas do carrinho. \\
+9,047 & \texttt{app-b1} responde \texttt{200} com o carrinho intacto (\texttt{Server-Timing}: 1508~ms). \\
+9,544--9,548 & O pedido seguinte já é servido em cerca de 4~ms (consulta SQL em 2,8~ms). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A interrupção total foi de 8,69~s e a resposta \texttt{200} sai de \texttt{app-b1} aos 9,05~s da captura, o que situa a injeção da falha cerca de 0,4~s depois do início da captura. A rede tinha, portanto, desviado o cliente para a Zona~B cerca de 1,9~s depois da falha (o primeiro pedido chega a \texttt{app-b1} aos 2,32~s). A partir daí, durante cerca de 6,5~s, foi a base de dados que não conseguiu servir a leitura. O comportamento corresponde ao de um intervalo cujo \textit{leaseholder} está no nó isolado (\texttt{db-a1}): os outros nós só podem assumir a concessão depois de ela expirar, e até lá as leituras e escritas desse intervalo ficam bloqueadas~\cite{app:taft2020,app:crdbrepl}. A captura de \texttt{app-b1} não mostra o tráfego entre nós CockroachDB, pelo que não identifica diretamente o \textit{leaseholder} nesse momento. Por isso, a hipótese foi testada à parte.
+
+\subsection{Verificação: localização do \textit{leaseholder}}
+
+Reproduziu-se o mesmo procedimento da repetição~1 (dois \texttt{POST} na Zona~A, perda de 100\% nos dois extremos do enlace \texttt{ISP-A <-> Edge-A}, BFD 300~ms $\times$ 3, \texttt{netem} 60~ms, sondagem de \texttt{GET /api/cart} a partir de \texttt{client-a}) no ambiente integrado do autor, alternando apenas a localização do \textit{leaseholder} do intervalo do carrinho. Para o colocar na Zona~A, alterou-se temporariamente \texttt{lease\_preferences} para \texttt{region=zona-a} e esperou-se que a concessão mudasse. Os resultados estão na Tabela~\ref{tab:int:diag} e em \texttt{logs/\allowbreak goncalo/\allowbreak MEDICOES.csv} (\texttt{exp=6.1-diag}).
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Interrupção da leitura do carrinho na Zona~B em função do \textit{leaseholder} (falha de enlace com BFD, RTT 60~ms)}\label{tab:int:diag}
+\begin{tabular}{p{4.2cm} c c c p{3.4cm}}
+\toprule
+\textit{Leaseholder} do carrinho & Rep. & Interrup. (s) & Falhados & \texttt{Server-Timing} da 1.ª resposta 200 (ms) \\
+\midrule
+Zona~B (\texttt{db-b1} / \texttt{db-b2}) & 1 & 2,16 & 1 & 8,02 \\
+Zona~B (\texttt{db-b1} / \texttt{db-b2}) & 2 & 2,12 & 1 & 7,95 \\
+Zona~A (\texttt{db-a1}) & 1 & 7,08 & 6 & 247,37 \\
+Zona~A (\texttt{db-a1}) & 2 & 6,83 & 6 & 98,35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Com o \textit{leaseholder} na Zona~B, a interrupção é só a da rede (cerca de 2,1~s neste ambiente, 1,64~s nas repetições~2 e~3 da Experiência~6.1) e a primeira leitura na Zona~B demora cerca de 8~ms. Com o \textit{leaseholder} na Zona~A, a interrupção sobe para 6,8--7,1~s, com seis pedidos falhados, valores da mesma ordem dos 8,69~s e 9 pedidos falhados da repetição~1. Depois da falha, a concessão passou para um nó da Zona~B (\texttt{db-b2}) e lá ficou. Isto é coerente com as repetições~2 e~3 da Experiência~6.1, que já não mostram o atraso. Não ficou registado se \texttt{lease\_preferences} estava em vigor no ensaio integrado, mas, mesmo com a preferência aplicada, o CockroachDB pode demorar a cumprir a preferência e, sem ela, tende a aproximar o \textit{leaseholder} da origem das escritas, como já se tinha visto na série sem preferência da Experiência~5.1. A lição para a integração é que fixar o \textit{leaseholder} na zona com maioria não é só uma questão de latência de escrita (Experiência~5.2): também reduz em cerca de 5~s a interrupção vista pelo utilizador quando a outra zona fica isolada.
+
+Há ainda uma observação sobre o mecanismo de proteção da aplicação. O \texttt{statement\_timeout} de 2~s, que na Experiência~5.3 fazia a aplicação responder \texttt{503} em cerca de 2~s quando não havia quórum, não limitou aqui a espera: as três consultas bloqueadas só foram canceladas aos 8,87~s, ao mesmo tempo, com 6583, 4944 e 3151~ms de duração. Enquanto o intervalo esperava pela nova concessão, o cancelamento não teve efeito. Um limite do lado da aplicação (por exemplo, um \textit{timeout} no próprio pedido HTTP) garantiria respostas rápidas também neste caso. O resultado para o utilizador não mudaria (o carrinho continuaria indisponível até à transferência da concessão), mas o \textit{edge} receberia o \texttt{503} mais cedo.
+
+\subsection{Falha aplicacional total na Zona~A}
+
+Na segunda variante da Experiência~6.1 (\texttt{docker stop app-a1 app-a2}), a base de dados não é afetada: os três nós CockroachDB continuam vivos e ligados, pelo que não há partição nem transferência de concessões. A interrupção de 11,41~s (14 pedidos falhados) é inteiramente explicada pela cadeia de deteção das outras camadas (HAProxy e \texttt{healthcheck\_\allowbreak bgp.sh}, Secção~\ref{sec:int:rede}), e o carrinho foi lido intacto na Zona~B por \texttt{app-b2}. Esta variante isola o efeito da camada de aplicação: quando a base de dados não sofre a falha, a camada de estado não acrescenta tempo nenhum ao \textit{failover}.
+
+\subsection{Limitações}
+
+A captura \captura{06}{03} cobre apenas a repetição~1 da falha de enlace. Os valores da Tabela~\ref{tab:int:diag} foram obtidos num segundo computador, com o mesmo código das três camadas, mas não no ensaio conjunto, e com apenas duas repetições por caso. As três linhas por repetição em \texttt{logs/\allowbreak integracao/\allowbreak MEDICOES.csv} (rede, \textit{edge} e aplicação) correspondem à mesma medição, feita do lado do cliente pelo \textit{script} \texttt{scripts/\allowbreak rede/\allowbreak exp61\_\allowbreak integracao.py}, e não a três medições independentes. Por fim, a Zona~B tem a maioria dos nós da base de dados: o cenário simétrico (perda da Zona~B) deixaria a Zona~A sem quórum e, portanto, sem escritas, como mostrou a Experiência~5.3. Só um terceiro local resolveria esta assimetria.
 % === FIM secção Gonçalo ===
