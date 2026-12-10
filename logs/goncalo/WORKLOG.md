@@ -5,6 +5,46 @@
 
 ---
 
+### 2026-12-10 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** I3-3: Camada 3 no ambiente integrado (Fase 3)
+- **Objetivo:** pôr a app e as bases de dados nas LANs das zonas da Camada 1, sem o contentor `wan`, com a replicação e as respostas aos clientes a passarem pelos routers FRR e pelo `netem` do `frr-tier1`; manter o `cockroach init` e o lease em B; `/health` 200 e visto pelos `edge-*`.
+- **Ficheiros alterados:**
+  - `app/docker-compose.integrado.yml` (novo): redes externas `grp04-zona-a/b`, sem `wan`, portas só em `127.0.0.1`;
+  - `scripts/app/integracao_app.sh` (novo): `up|rotas|vigiar|verificar|estado|down`;
+  - `app/README.md`, `scripts/app/README.md`.
+  - Nenhum ficheiro do Guilherme ou do Rodrigo foi alterado.
+- **Como foi testado:**
+  - Stack integrado completo neste PC, com o `I3-1` do Guilherme (`origin/guilherme` `a04c1e6`) e o `I3-2` do Rodrigo (`origin/rodrigo` `07b506c`), em cópias temporárias (`git worktree`) fora do repositório e sem commits.
+  - Ordem de arranque: `integracao_rede.sh up` → `integracao_app.sh up` → `edge/docker-compose.integrado.yml up`.
+- **Resultados (`integracao_app.sh verificar` → TUDO OK):**
+  - 12 contentores com rotas `172.16.<outra>.0/24` e `10.10.0.0/16` via `172.16.<z>.1`.
+  - `traceroute app-a1 → db-b1`: `172.16.1.1 → 10.1.1.1 → 10.0.1.1 → 10.0.2.2 → 10.2.1.2 → 172.16.2.31` (5 routers FRR).
+  - RTT `app-a1 → db-b1`: 0,155 ms sem `netem`; 60,366 ms (10 pings) e 60,336 ms (5 pings) com `scripts/rede/netem.sh set 60` do Guilherme no `frr-tier1`. A replicação atravessa o `netem` dele.
+  - `cockroach init` OK; 3 nós vivos; `lease_preferences` em `zona-b`; `/health` 200 nos 4 nós.
+  - `smoke_test` TUDO OK.
+  - `client-a` e `client-b` chegam diretamente a `app-*:8000`, também entre zonas.
+  - `edge-a` e `edge-b`: `/health` com `healthy_backends: 2`.
+  - Ponta a ponta: `client-a` → VIP `192.168.100.1` → `edge-a` → `app-a1` (POST 201, `SESSIONID` + `SERVERID=app-a1`); `client-b` → VIP → `edge-b` → `app-b1` lê o mesmo carrinho com o mesmo `SESSIONID`. Não foi injetada nenhuma falha: isso é a Exp. 6.1.
+  - `vigiar`: depois de `docker restart db-a1 app-a2`, as rotas foram repostas automaticamente e o db-a1 voltou ao cluster (3 nós vivos).
+- **Notas para os colegas (não alterei nada deles):**
+  1. Num checkout em Windows com `core.autocrlf=true`, os ficheiros `gns3/configs/frr/*` e `edge/haproxy/entrypoint.sh` ficam com CRLF e o FRR não arranca (`frr.conf processing failure`, `bgpd is not running`). Nas cópias de teste converti para LF. Sugestão ao Guilherme e ao Rodrigo: um `.gitattributes` com `eol=lf` nas pastas deles, como o de `scripts/app/`.
+  2. `integracao_rede.sh up` espera 2 caminhos para `192.168.100.0/24` no `frr-isp-a`, mas no teste o `frr-isp-a` só tinha 1 (o `frr-tier1` tinha 2 e escolheu `65001 65101`, por isso não anuncia o caminho de B de volta ao ISP-A). Parece comportamento normal do BGP (só se anuncia o melhor caminho), mas o Guilherme deve confirmar, porque afeta o aviso do script e talvez o tempo de failover na Exp. 6.1.
+- **Estado deixado:** stack integrado a correr, `netem` limpo, backend `cockroach`.
+- **Próximo passo:** PR `goncalo` → `main`. Depois, Exp. 6.1 em conjunto (I3-4, captura `Cap06-03`) e secção do Cap. 6 (I3-5).
+
+### 2026-12-09 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** PR #4 (`goncalo` → `main`) e F4-4, revisão cruzada do Capítulo 3 (Guilherme)
+- **PR:** criado com o `gh` (login feito pelo Gonçalo); o Guilherme fez merge das 3 branches na `main` (`d2e18c9`). A branch `goncalo` foi atualizada com `--ff-only`.
+- **Objetivo:** rever o `capitulo3.tex` da `main` quanto a dados, capturas, referências, regras do docente e compilação.
+- **Ficheiros alterados:** `logs/goncalo/REVISAO_CAP3.md` (novo). O `capitulo3.tex` não foi alterado, porque só o Guilherme o edita.
+- **Validação / Resultado:**
+  - Números das Tabelas 3.2–3.4 recalculados a partir de `logs/guilherme/MEDICOES.csv`: todos certos.
+  - Capturas `Cap03-01..04` analisadas com `tshark`: as contagens de pacotes citadas estão certas.
+  - Na `Cap03-02` a "falha silenciosa" é unidirecional: o Edge-A envia BFD Down e NOTIFICATION e o ISP-A recebe-os. A hora da captura não coincide com as linhas BFD do CSV.
+  - Exp. 3.4: o "exatamente" não bate certo (esperado ~3,1 s, medido 4,7 s); explicado pelo ciclo `docker exec curl` + `sleep 1` do `healthcheck_bgp.sh`.
+  - Compilação TeX Live da `main`: as Tabelas 3.2–3.4 saem 2,7–4,8 cm fora da margem. Há ainda um erro `\text` sem `amsmath` no Cap. 4, linha 331 (comunicado ao Rodrigo e ao Guilherme).
+- **Próximo passo:** enviar a revisão ao Guilherme. Fase 3: I3-3, quando a topologia integrada estiver pronta.
+
 ### 2026-12-08 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** GN2-4 — Capítulo 5 do relatório
 - **Objetivo:** Escrever `relatorio/Capitulos/capitulo5.tex` com contextualização histórica, teoria (CAP, PACELC, replicação assíncrona/Sentinel, Raft/leaseholder, hipóteses), arquitetura (API, stores, topologia com figura TikZ, colocação dos nós, convenção RTT, lease em B), guião laboratorial reprodutível (comandos reais dos scripts, filtros Wireshark das capturas Cap05-01/02/03) e resultados (calibração, Exp. 5.1, 5.2, 5.3, validade e limitações, implicações para a integração).
