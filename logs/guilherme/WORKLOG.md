@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-10 14:50 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** I3-5 (alinhamento da secção Guilherme do Cap. 6 com diagnóstico do *leaseholder* do Gonçalo)
+- **Objetivo:** Corrigir a explicação dos 8,69 s na repetição 1 da Exp. 6.1 em `relatorio/Capitulos/capitulo6.tex`, alinhando-a com o diagnóstico comprovado em `Cap06-03.pcapng` (transferência do *leaseholder* CockroachDB da Zona A para a Zona B, e não arranque das capturas).
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo6.tex`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** `0` `\textbf`/`\bfseries`/`\text{`; coerência total entre as secções de Rede e Aplicação do Capítulo 6.
+- **Próximo passo:** Integrar as 3 branches finais (`guilherme`, `rodrigo`, `goncalo`) na `main`, corrigir a quebra do URL longo da Cloudflare na bibliografia (`xurl`) e gerar o pacote final Overleaf + PDF (`F4-3`).
+
 ### 2026-12-10 10:53 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** F4-3 (Anexo A completo — estrutura, inventário das 13 capturas, configs FRR e instruções de reprodução)
 - **Objetivo:** Substituir o placeholder `\preencher` de `relatorio/Anexos/anexoA.tex` pelo Anexo A completo, documentando a estrutura do repositório, o inventário das 13 capturas `Cap03..Cap06`, os excertos FRR e a sequência de reprodução do ambiente integrado.
