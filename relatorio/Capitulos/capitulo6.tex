@@ -14,7 +14,7 @@ No ambiente integrado (\texttt{gns3/\allowbreak docker-compose.integrado.yml}, \
 
 A Experiência~6.1 (\texttt{scripts/\allowbreak rede/\allowbreak exp61\_\allowbreak integracao.py}) avaliou o \textit{failover} ponta a ponta a partir de \texttt{client-a} (\texttt{10.10.1.100}) após criação de um carrinho com dois artigos na Zona~A (\texttt{edge-a}/\texttt{app-a2}), comparando duas causas de falha: (i) falha silenciosa bidirecional do enlace \texttt{ISP-A <-> Edge-A} (\texttt{tc netem loss 100\%} nos dois extremos) com BFD ativo (300~ms $\times$ 3, $N=3$); e (ii) paragem total dos nós aplicacionais da Zona~A (\texttt{docker stop app-a1 app-a2}), acionando em cascata o \texttt{GET /health} $\rightarrow$ \texttt{503} do HAProxy e a retirada automática do prefixo por \texttt{healthcheck\_\allowbreak bgp.sh}. A Tabela~\ref{tab:int:exp61} sintetiza as medições reais gravadas em \texttt{logs/\allowbreak integracao/\allowbreak MEDICOES.csv}.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Resultados da Experiência~6.1: \textit{failover} ponta a ponta com \texttt{tc netem} a 60~ms e preservação de estado (captura de rede \captura{06}{01}).}
@@ -74,7 +74,7 @@ Foi esta a razão para escolher o CockroachDB em vez do Redis para a integraçã
 
 A repetição~1 da falha de enlace teve uma interrupção de 8,69~s, contra 1,64~s nas repetições~2 e~3. A captura \captura{06}{03} (430 tramas em 16,1~s, gravadas no \textit{namespace} de rede de \texttt{app-b1}) mostra que a maior parte desse tempo foi passada dentro da camada de aplicação, à espera da base de dados. A Tabela~\ref{tab:int:cap0603} resume a sequência. Os instantes são relativos ao início da captura e os valores de \texttt{Server-Timing} são os enviados pela própria aplicação.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Sequência observada em \texttt{app-b1} na repetição~1 (captura \captura{06}{03})}\label{tab:int:cap0603}
@@ -101,7 +101,7 @@ A interrupção total foi de 8,69~s e a resposta \texttt{200} sai de \texttt{app
 
 Reproduziu-se o mesmo procedimento da repetição~1 (dois \texttt{POST} na Zona~A, perda de 100\% nos dois extremos do enlace \texttt{ISP-A <-> Edge-A}, BFD 300~ms $\times$ 3, \texttt{netem} 60~ms, sondagem de \texttt{GET /api/cart} a partir de \texttt{client-a}) no ambiente integrado do autor, alternando apenas a localização do \textit{leaseholder} do intervalo do carrinho. Para o colocar na Zona~A, alterou-se temporariamente \texttt{lease\_preferences} para \texttt{region=zona-a} e esperou-se que a concessão mudasse. Os resultados estão na Tabela~\ref{tab:int:diag} e em \texttt{logs/\allowbreak goncalo/\allowbreak MEDICOES.csv} (\texttt{exp=6.1-diag}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Interrupção da leitura do carrinho na Zona~B em função do \textit{leaseholder} (falha de enlace com BFD, RTT 60~ms)}\label{tab:int:diag}

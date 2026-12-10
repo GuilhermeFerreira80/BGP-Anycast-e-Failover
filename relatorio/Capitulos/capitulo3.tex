@@ -41,8 +41,9 @@ Durante a validação experimental da retirada e reposição automática de pref
 
 Embora a proposta inicial previsse a montagem em GNS3, a topologia da Camada~1 foi operacionalizada em contentores Docker Compose (\texttt{gns3/\allowbreak docker-compose.yml}) executando a mesma imagem FRRouting~10.3.1. Esta escolha permite arranque ligeiro, reprodutibilidade total por \textit{scripts}, automação de capturas \texttt{tcpdump} nos \textit{namespaces} de rede e integração direta com as Camadas~2 e~3, que igualmente correm em Docker. A Figura~\ref{fig:topologia-camada1} ilustra a hierarquia de cinco routers autónomos, os dois clientes regionais e os \textit{stubs} HTTP utilizados antes da integração.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
+\resizebox{0.88\linewidth}{!}{%
 \begin{tikzpicture}[
   node distance=0.95cm and 0.9cm,
   rtr/.style={draw, rounded corners, align=center, minimum width=2.3cm, minimum height=0.85cm, font=\scriptsize, fill=red!8},
@@ -69,14 +70,15 @@ Embora a proposta inicial previsse a montagem em GNS3, a topologia da Camada~1 f
   \draw (ispb) -- node[lab, right]{\texttt{10.2.1.0/29}} (eb);
   \draw (ea) -- node[lab, left]{\texttt{172.16.1.0/24}} (sa);
   \draw (eb) -- node[lab, right]{\texttt{172.16.2.0/24}} (sb);
-\end{tikzpicture}
+\end{tikzpicture}%
+}
 \caption{Topologia multi-router da Camada~1 em contentores FRRouting~10.3.1 com duas zonas geográficas.}
 \label{fig:topologia-camada1}
 \end{figure}
 
 Os prefixos anunciados em eBGP garantem duas funções simultâneas: o encaminhamento \textit{anycast} do prefixo \texttt{192.168.100.0/24} (servido pelo VIP \texttt{192.168.100.1/32} configurado na interface \texttt{lo} dos nós \texttt{172.16.1.10} e \texttt{172.16.2.10}) e a alcançabilidade \textit{unicast} entre as LANs das duas zonas (\texttt{172.16.1.0/24} e \texttt{172.16.2.0/24}) através do \texttt{frr-tier1}, permitindo que a replicação da base de dados distribuída atravesse os enlaces sujeitos a \texttt{tc netem}.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Plano de endereçamento dos enlaces de trânsito, clientes e LANs das zonas.}
@@ -124,7 +126,7 @@ Os ensaios de conectividade confirmaram a separação correta dos \textit{catchm
 
 A Tabela~\ref{tab:exp32-failover} resume os resultados das cinco variantes de falha testadas a partir de \texttt{client-a} (fluxo contínuo de 10 pacotes/s para o VIP \texttt{192.168.100.1}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Resultados da Experiência~3.2: tempo de convergência (média e intervalo) e pacotes perdidos por variante de falha (captura \captura{03}{02}).}
@@ -152,7 +154,7 @@ Na primeira parte validou-se a precisão do \textit{script} \texttt{scripts/\all
 
 Na segunda parte injetou-se um atraso de 100~ms RTT no enlace direto \texttt{ISP-A <-> Edge-A}, mantendo a rota alternativa para a Zona~B via \texttt{Tier-1} sem atraso adicional. A Tabela~\ref{tab:exp33-politica} sintetiza o efeito da política BGP (captura \captura{03}{03}, 1,13~MB, 23 tramas BGP, incluindo mensagens \texttt{ROUTE-REFRESH} tipo~5 geradas por \texttt{clear bgp ... soft}, que permitem aplicar novas políticas sem derrubar a sessão TCP).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Resultados da Experiência~3.3: impacto da política BGP na seleção de caminho \textit{anycast} face a latência assimétrica (captura \captura{03}{03}).}
@@ -176,7 +178,7 @@ Por fim, avaliou-se o cenário em que o serviço HTTP na Zona~A se degrada (\tex
 
 Com o \textit{script} \texttt{scripts/\allowbreak rede/\allowbreak healthcheck\_\allowbreak bgp.sh} ativo (pausa de 1~s entre sondagens, retirada após 3 falhas consecutivas e reposição após 2 respostas \texttt{200 OK}), executaram-se três ciclos completos de falha e recuperação, resumidos na Tabela~\ref{tab:exp34-healthcheck}.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Resultados da Experiência~3.4: deteção de falha aplicacional e comutação automática via \textit{health check} BGP (captura \captura{03}{04}).}

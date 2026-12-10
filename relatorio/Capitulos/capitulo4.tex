@@ -49,7 +49,7 @@ Quando o nó aplicacional associado ao \texttt{SERVERID} sofre uma falha, o prox
 
 Antes da implementação, foram comparadas três tecnologias de \textit{reverse proxy} amplamente utilizadas em infraestruturas CDN — NGINX (\textit{Open Source}), HAProxy (\textit{Community}) e Apache Traffic Server (ATS) — face aos requisitos estritos do contrato de interfaces do Grupo~04 em versão puramente \textit{open-source}~\cite{edge:haproxy_docs,edge:nginx_docs,edge:ats_docs}. A Tabela~\ref{tab:edge:comparacao} resume esta avaliação.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Comparação técnica de proxies \textit{open-source} face ao contrato da Camada 2}\label{tab:edge:comparacao}
@@ -58,11 +58,8 @@ Antes da implementação, foram comparadas três tecnologias de \textit{reverse 
 Requisito do contrato & NGINX (\textit{Open Source}) & HAProxy 3.0 LTS (\textit{Community}) & Apache Traffic Server \\
 \midrule
 Cache HTTP em \texttt{/static/*} e \texttt{X-Cache-Status} & Nativo em RAM e disco; variável \texttt{\$upstream\_cache\_status} direta~\cite{edge:nginx_docs}. & Nativo em RAM (\texttt{cache}); cabeçalho \texttt{X-Cache-Status} via estado de ligação ao servidor~\cite{edge:haproxy_docs}. & Motor de cache CDN industrial em RAM e disco; configuração mais extensa~\cite{edge:ats_docs}. \\
-\addlinespace
 \textit{Stickiness} por \textit{cookie} \texttt{SERVERID} (\textit{open-source}) & Não suportado nativamente na versão OSS (\texttt{sticky cookie} é exclusivo do NGINX Plus comercial). & Suporte nativo gratuito (\texttt{cookie SERVERID insert indirect nocache}) com \textit{redispatch} automático. & Não nativo \textit{out-of-the-box}; exige \textit{plugins} externos ou \textit{scripting} Lua/C++. \\
-\addlinespace
 \texttt{GET /health} local (\texttt{200} se $\ge 1$ nó UP; \texttt{503} caso contrário) & Sem \textit{active health checks} nativos na versão OSS (funcionalidade exclusiva do NGINX Plus). & Nativo via \texttt{option httpchk} combinado com \texttt{http-request return} e \texttt{nbsrv(bk\_app) ge 1}. & Requer configuração adicional e não oferece resposta condicional equivalente tão direta. \\
-\addlinespace
 Complexidade num único contentor \texttt{edge-a}/\texttt{edge-b} & Baixa para cache, mas exige módulos externos ou OpenResty/Lua para cumprir o contrato. & Baixa: um único ficheiro \texttt{haproxy.cfg} parametrizável por variáveis de ambiente e estatísticas integradas. & Elevada: múltiplos ficheiros (\texttt{records.yaml}, \texttt{remap.config}, \texttt{storage.config}). \\
 \bottomrule
 \end{tabular}
@@ -76,37 +73,39 @@ Com base nesta análise, selecionou-se o HAProxy 3.0 LTS (imagem oficial \texttt
 
 A Camada 2 foi desenvolvida e validada de forma independente em Docker, na pasta \texttt{edge/}, respeitando integralmente o endereçamento da Zona~A (\texttt{172.16.1.0/24}) definido em \texttt{docs/\allowbreak CONTRATO\_\allowbreak INTERFACES.md}. Para isolar o desenvolvimento sem depender da Camada 3, implementaram-se dois \textit{stubs} aplicacionais em Python (\texttt{edge/\allowbreak stub/\allowbreak app.py}, imagem \texttt{python:3.12-alpine}, sem dependências externas) nos endereços exatos dos futuros nós aplicacionais. A Figura~\ref{fig:edge:arquitetura} ilustra o fluxo de pedidos dentro da zona.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
+\resizebox{0.96\linewidth}{!}{%
 \begin{tikzpicture}[
-    node distance=1.3cm and 1.8cm,
+    node distance=1.3cm and 2.4cm,
     box/.style={rectangle, draw=black!75, rounded corners=3pt, align=center, minimum height=1.15cm, font=\footnotesize, fill=black!3},
-    edgebox/.style={rectangle, draw=black!85, thick, rounded corners=4pt, align=center, minimum height=2.2cm, minimum width=3.2cm, font=\footnotesize, fill=blue!6},
+    edgebox/.style={rectangle, draw=black!85, thick, rounded corners=4pt, align=center, minimum height=2.9cm, minimum width=3.8cm, text depth=1.1cm, font=\footnotesize, fill=blue!6},
     cachebox/.style={rectangle, draw=blue!60!black, dashed, rounded corners=2pt, align=center, font=\scriptsize, fill=white, inner sep=4pt},
     arr/.style={-{Stealth[length=2.4mm]}, thick},
     darr/.style={-{Stealth[length=2.2mm]}, dashed}
 ]
 
-\node[box, minimum width=2.4cm] (cli) {Cliente / \textit{Scripts}\\ \texttt{127.0.0.1:8080}\\(\texttt{tshark} Npcap)};
+\node[box, minimum width=2.5cm] (cli) {Cliente / \textit{Scripts}\\ \texttt{127.0.0.1:8080}\\(\texttt{tshark} Npcap)};
 
-\node[edgebox, right=1.8cm of cli] (edge) {Proxy \texttt{edge-a}\\HAProxy 3.0 LTS\\\texttt{172.16.1.10:80}\\[4pt] \phantom{space}};
-\node[cachebox, anchor=south, yshift=4pt] (cache) at (edge.south) {Cache RAM 64~MB (\texttt{/static/*})\\Cookie \texttt{SERVERID} (\texttt{/api/*})};
+\node[edgebox, right=2.6cm of cli] (edge) {Proxy \texttt{edge-a}\\HAProxy 3.0 LTS\\\texttt{172.16.1.10:80}};
+\node[cachebox, anchor=south, yshift=5pt] (cache) at (edge.south) {Cache RAM 64~MB (\texttt{/static/*})\\Cookie \texttt{SERVERID} (\texttt{/api/*})};
 
-\node[box, minimum width=2.8cm, above right=0.15cm and 1.9cm of edge] (app1) {Nó \texttt{app-a1} (\textit{stub})\\\texttt{172.16.1.21:8000}\\Zona A};
-\node[box, minimum width=2.8cm, below right=0.15cm and 1.9cm of edge] (app2) {Nó \texttt{app-a2} (\textit{stub})\\\texttt{172.16.1.22:8000}\\Zona A};
+\node[box, minimum width=2.8cm, above right=0.25cm and 2.5cm of edge] (app1) {Nó \texttt{app-a1} (\textit{stub})\\\texttt{172.16.1.21:8000}\\Zona A};
+\node[box, minimum width=2.8cm, below right=0.25cm and 2.5cm of edge] (app2) {Nó \texttt{app-a2} (\textit{stub})\\\texttt{172.16.1.22:8000}\\Zona A};
 
-\draw[arr] (cli.east) -- node[above, font=\scriptsize] {\texttt{GET /static/*}, \texttt{/api/*}, \texttt{/health}} (edge.west);
+\draw[arr] (cli.east) -- node[above, align=center, font=\scriptsize] {\texttt{GET /static/*}\\\texttt{/api/*}, \texttt{/health}} (edge.west);
 \draw[arr] (edge.east) |- node[above, pos=0.72, font=\scriptsize] {\texttt{MISS} / \texttt{SERVERID=app-a1}} (app1.west);
 \draw[arr] (edge.east) |- node[below, pos=0.72, font=\scriptsize] {\texttt{MISS} / \texttt{SERVERID=app-a2}} (app2.west);
 \draw[darr] (edge.north) to[out=135, in=45] node[above, font=\scriptsize] {\texttt{HIT} (0 carga nos \textit{backends}) / \texttt{/health} (200/503)} (cli.north);
 
-\end{tikzpicture}
+\end{tikzpicture}%
+}
 \caption{Arquitetura isolada da Camada 2 (Zona~A, sub-rede \texttt{172.16.1.0/24}) usada na Fase 1 e nas Experiências 4.1 e 4.2}\label{fig:edge:arquitetura}
 \end{figure}
 
 A Tabela~\ref{tab:edge:enderecos} sintetiza o mapeamento de endereços, portas e responsabilidades do ambiente Docker (\texttt{edge/\allowbreak docker-compose.yml}). Na Fase 3 (integração), o mesmo ficheiro \texttt{edge/\allowbreak haproxy/\allowbreak haproxy.cfg} é reutilizado sem alterações na Zona~B (\texttt{edge-b}, \texttt{172.16.2.10}), variando apenas as variáveis de ambiente \texttt{EDGE\_NODE}, \texttt{APP1\_HOST}, \texttt{APP2\_HOST}, \texttt{APP1\_NAME} e \texttt{APP2\_NAME}.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Endereçamento e pontos de acesso da Camada 2 no ambiente isolado (Zona~A)}\label{tab:edge:enderecos}
@@ -177,27 +176,7 @@ Três pormenores de implementação merecem destaque pela sua relevância operac
 
 \subsection{Procedimento de Reprodução das Experiências}
 
-Todos os ensaios da Camada 2 são reproduzíveis a partir da raiz do repositório através dos \textit{scripts} em \texttt{scripts/edge/}:
-
-\begin{lstlisting}[caption={Comandos de arranque, validação e execução das Experiências 4.1 e 4.2},label={lst:edge:comandos}]
-# 1. Arrancar o ambiente isolado (proxy edge-a + stubs app-a1 e app-a2)
-docker compose -f edge/docker-compose.yml up -d --build
-
-# 2. Validacao funcional do contrato (health, cache MISS->HIT, stickiness e failover)
-bash scripts/edge/test_contrato.sh http://127.0.0.1:8080 --test-failover
-
-# 3. Exp. 4.1: Captura Wireshark (terminal 1) + Benchmark HIT vs MISS (terminal 2)
-.\scripts\edge\captura_tshark.ps1 -Exp 4.1 -DurationSeconds 60
-python scripts/edge/exp41_cache_benchmark.py --path /static/payload-100k.txt \
-  --requests 200 --repetitions 5 --concurrency 4 \
-  --captura DD-2627-Proj-Grp04-Cap04-01.pcapng
-
-# 4. Exp. 4.2: Captura Wireshark (terminal 1) + Stickiness e failover (terminal 2)
-.\scripts\edge\captura_tshark.ps1 -Exp 4.2 -DurationSeconds 90
-python scripts/edge/exp42_stickiness_failover.py --requests 20 --repetitions 3 \
-  --with-failover --with-total-outage \
-  --captura DD-2627-Proj-Grp04-Cap04-02.pcapng
-\end{lstlisting}
+Todos os ensaios da Camada~2 são reproduzíveis a partir da raiz do repositório: arranca-se o ambiente isolado com \texttt{docker compose -f edge/\allowbreak docker-compose.yml up -d --build}, valida-se o contrato com \texttt{scripts/\allowbreak edge/\allowbreak test\_\allowbreak contrato.sh} e executam-se \texttt{exp41\_\allowbreak cache\_\allowbreak benchmark.py} (200 pedidos $\times$ 5 repetições, concorrência~4) e \texttt{exp42\_\allowbreak stickiness\_\allowbreak failover.py} (20 pedidos $\times$ 3 repetições com \texttt{--with-failover --with-total-outage}), em paralelo com \texttt{scripts/\allowbreak edge/\allowbreak captura\_\allowbreak tshark.ps1}.
 
 As capturas de pacotes em Windows com Docker Desktop foram recolhidas com \texttt{tshark} 4.6.7 sobre a interface \textit{Npcap Loopback} (interface 16), filtrando \texttt{tcp port 8080 or tcp port 8001 or tcp port 8002}. Todos os resultados foram gravados automaticamente no formato estruturado de \texttt{logs/\allowbreak rodrigo/\allowbreak MEDICOES.csv}. Para inspecionar cada captura no Wireshark recomendam-se os seguintes filtros de visualização:
 
@@ -213,33 +192,31 @@ As capturas de pacotes em Windows com Docker Desktop foram recolhidas com \textt
 
 A Experiência 4.1 avaliou o impacto da cache HTTP no proxy \textit{edge} para o ficheiro estático \texttt{/static/\allowbreak payload-100k.txt} (100~KiB exatos, \texttt{Cache-Control: public, max-age=3600}). Em cada uma das 5 repetições, o \textit{script} \texttt{exp41\_\allowbreak cache\_\allowbreak benchmark.py} executou 200 pedidos com concorrência 4 em modo \texttt{MISS} (usando parâmetros de consulta únicos para forçar obtenção da origem) e, após um pedido de aquecimento (\textit{warm-up}), 200 pedidos ao mesmo URL em modo \texttt{HIT}. Antes e depois de cada lote, os contadores \texttt{/\_stub/stats} de \texttt{app-a1} e \texttt{app-a2} foram reiniciados e consultados para contabilizar com exatidão a carga efetivamente recebida pelos \textit{backends}. Os resultados reais registados em \texttt{logs/\allowbreak rodrigo/\allowbreak MEDICOES.csv} constam na Tabela~\ref{tab:edge:exp41}.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \caption{Resultados reais da Experiência 4.1 — Cache MISS vs HIT em \texttt{/static/payload-100k.txt} (200 pedidos por repetição, concorrência 4, captura \captura{04}{01})}\label{tab:edge:exp41}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{c l r r r r c}
 \toprule
 Rep. & Variante & Média (ms) & p95 (ms) & Débito (req/s) & HIT (\%) & \textit{Backends} (\texttt{a1}/\texttt{a2}) \\
 \midrule
 1 & MISS & 8,05 & 23,39 & 484,01 & 0,00 & 200 (100 / 100) \\
 1 & HIT  & 5,39 & 11,61 & 717,68 & 100,00 & 0 (0 / 0) \\
-\addlinespace
 2 & MISS & 7,43 & 22,44 & 518,59 & 0,00 & 200 (100 / 100) \\
 2 & HIT  & 4,55 & 12,32 & 824,12 & 100,00 & 0 (0 / 0) \\
-\addlinespace
 3 & MISS & 6,21 & 10,35 & 623,23 & 0,00 & 200 (100 / 100) \\
 3 & HIT  & 5,82 & 13,63 & 668,29 & 100,00 & 0 (0 / 0) \\
-\addlinespace
 4 & MISS & 6,82 & 13,31 & 555,77 & 0,00 & 200 (100 / 100) \\
 4 & HIT  & 5,30 & 19,21 & 735,35 & 100,00 & 0 (0 / 0) \\
-\addlinespace
 5 & MISS & 6,78 & 15,83 & 572,89 & 0,00 & 200 (100 / 100) \\
 5 & HIT  & 4,51 & 14,32 & 866,26 & 100,00 & 0 (0 / 0) \\
 \midrule
 Média & MISS & 7,06 ($\pm$ 0,70) & 17,06 & 550,90 ($\pm$ 53,05) & 0,00 & 200,0 (100 / 100) \\
 Média & HIT  & 5,11 ($\pm$ 0,57) & 14,22 & 762,34 ($\pm$ 80,91) & 100,00 & 0,0 (0 / 0) \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 Os resultados permitem extrair três conclusões quantitativas claras:
@@ -254,11 +231,12 @@ Os resultados permitem extrair três conclusões quantitativas claras:
 
 A Experiência 4.2 avaliou o comportamento da rota dinâmica \texttt{/api/whoami} (sem cache) em três fases consecutivas, repetidas 3 vezes pelo \textit{script} \texttt{exp42\_\allowbreak stickiness\_\allowbreak failover.py}: (i) 20 pedidos consecutivos de um cliente que preserva os \textit{cookies} \texttt{SERVERID} e \texttt{SESSIONID}; (ii) paragem abrupta do nó fixado (\texttt{docker stop app-a2}) seguida imediatamente de 20 pedidos com o mesmo conjunto de \textit{cookies}; e (iii) paragem também do segundo nó (\texttt{docker stop app-a1}) para medir o tempo de deteção até \texttt{GET /health} transitar para \texttt{503 Service Unavailable}, bem como o tempo de recuperação após reposição dos contentores. A Tabela~\ref{tab:edge:exp42} apresenta as medições reais obtidas.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \caption{Resultados reais da Experiência 4.2 — \textit{Stickiness}, \textit{failover} de 1 nó e queda total (captura \captura{04}{02})}\label{tab:edge:exp42}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{c l r r c p{3.9cm}}
 \toprule
 Rep. & Fase / Variante & Média (ms) & req/s & Nó & Observação medida \\
@@ -266,11 +244,9 @@ Rep. & Fase / Variante & Média (ms) & req/s & Nó & Observação medida \\
 1 & \textit{Stickiness} estável & 8,53 & 117,01 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
 1 & \textit{Failover} 1 nó & 60,14 & 16,62 & \texttt{app-a1} & Parou \texttt{app-a2}; \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
 1 & Queda total (\texttt{/health}) & 4839,1 & --- & nenhum & \texttt{503} em 4,84~s; recup. em 2,35~s \\
-\addlinespace
 2 & \textit{Stickiness} estável & 8,01 & 124,55 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
 2 & \textit{Failover} 1 nó & 59,22 & 16,88 & \texttt{app-a1} & Parou \texttt{app-a2}; \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
 2 & Queda total (\texttt{/health}) & 4364,0 & --- & nenhum & \texttt{503} em 4,36~s; recup. em 2,40~s \\
-\addlinespace
 3 & \textit{Stickiness} estável & 9,42 & 105,90 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
 3 & \textit{Failover} 1 nó & 57,98 & 17,24 & \texttt{app-a1} & Parou \texttt{app-a2}; \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
 3 & Queda total (\texttt{/health}) & 4541,2 & --- & nenhum & \texttt{503} em 4,54~s; recup. em 2,43~s \\
@@ -279,7 +255,8 @@ Méd. & \textit{Stickiness} estável & 8,65 ($\pm$0,72) & 115,82 & \texttt{app-a
 Méd. & \textit{Failover} 1 nó & 59,11 ($\pm$1,09) & 16,91 & \texttt{app-a1} & 0 erros em 60; cookie atualizado \\
 Méd. & Queda total (\texttt{/health}) & 4581,4 ($\pm$240,1) & --- & nenhum & \texttt{503}: 4,58~s; recup.: 2,39~s \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 A análise destes resultados evidencia três comportamentos essenciais para a alta disponibilidade do serviço:
@@ -309,11 +286,12 @@ No grupo de segurança de rede (\textit{NSG}) de \texttt{vm-eu-pl} foram autoriz
 
 A partir de \texttt{vm-eu-es}, executaram-se 3 repetições de 30 pacotes ICMP (\texttt{ping -c 30 -i 0.2}) e 3 repetições de 20 pedidos HTTP independentes (\texttt{curl} contra um servidor HTTP na porta \texttt{80} de \texttt{vm-eu-pl}, medindo separadamente o tempo de ligação TCP \texttt{time\_connect}, o tempo até ao primeiro byte \texttt{TTFB} e o tempo total). Todo o tráfego foi gravado em \captura{04}{03} (103,7~KB; 780 tramas no total: 180 tramas ICMP e 600 tramas TCP contendo 120 mensagens HTTP). A Tabela~\ref{tab:edge:exp43} resume os valores reais registados em \texttt{logs/rodrigo/MEDICOES.csv}.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
 \caption{Medições reais de RTT entre Azure \texttt{spaincentral} (Madrid) e \texttt{polandcentral} (Varsóvia) na Experiência 4.3 (captura \captura{04}{03})}\label{tab:edge:exp43}
+\resizebox{\linewidth}{!}{%
 \begin{tabular}{c l r r r r}
 \toprule
 Rep. & Protocolo (amostra) & RTT / TCP (ms) & Mín / Máx (ms) & \textit{Jitter} / DP & \texttt{TTFB} / Total (ms) \\
@@ -330,7 +308,8 @@ Méd. & ICMP (90 pkts, 0\% perda) & 42,39 ($\pm$0,14) & 42,03 / 46,67 & 0,77 & -
 \midrule
 Méd. & HTTP (60 pedidos) & 41,99 ($\pm$0,43) & 38,83 / 46,91 & 2,07 & 84,01 / 84,05 \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 Os resultados obtidos em infraestrutura IaaS real validam dois aspetos fundamentais do projeto:

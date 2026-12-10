@@ -6,11 +6,9 @@
 
 \section{Enquadramento}
 
-\vspace*{2pt}
-\hspace*{12pt}Os serviços digitais críticos da Internet moderna --- resolução de nomes (DNS), comércio eletrónico, plataformas \textit{web} interativas e distribuição de conteúdos multimédia --- dependem de infraestruturas capazes de responder com baixa latência a utilizadores dispersos geograficamente e de sobreviver, sem perda de serviço nem de dados, à falha de um servidor, de um enlace ou de um centro de dados completo. Estes dois requisitos, disponibilidade e desempenho, constituem o núcleo da unidade curricular de Disponibilidade e Desempenho (DD), do Departamento de Engenharia Informática e de Sistemas (DEIS) do ISEC.
+Os serviços digitais críticos da Internet moderna --- resolução de nomes (DNS), comércio eletrónico, plataformas \textit{web} interativas e distribuição de conteúdos multimédia --- dependem de infraestruturas capazes de responder com baixa latência a utilizadores dispersos geograficamente e de sobreviver, sem perda de serviço nem de dados, à falha de um servidor, de um enlace ou de um centro de dados completo. Estes dois requisitos, disponibilidade e desempenho, constituem o núcleo da unidade curricular de Disponibilidade e Desempenho (DD), do Departamento de Engenharia Informática e de Sistemas (DEIS) do ISEC.
 
-\vspace*{8pt}
-\hspace*{12pt}Este projeto, desenvolvido pelo Grupo~04 (\texttt{Grp04}), implementa e avalia experimentalmente uma prova de conceito de uma \textit{Global CDN} (\textit{Content Delivery Network}) distribuída por duas zonas geográficas e estruturada em três camadas complementares, ligadas por um contrato de interfaces fixo:
+Este projeto, desenvolvido pelo Grupo~04 (\texttt{Grp04}), implementa e avalia experimentalmente uma prova de conceito de uma \textit{Global CDN} (\textit{Content Delivery Network}) distribuída por duas zonas geográficas e estruturada em três camadas complementares, ligadas por um contrato de interfaces fixo:
 
 \begin{enumerate}
     \item Camada~1 --- Rede e Encaminhamento: uma hierarquia multi-router em FRRouting~10.3.1 (\textit{Tier-1}, dois ISP regionais e dois \textit{Edge Routers}) que anuncia o mesmo prefixo IP \textit{anycast} (\texttt{192.168.100.0/24}) a partir das duas zonas via BGP-4~\cite{bgp:rfc4786}, combinando deteção rápida de falhas com BFD~\cite{bgp:rfc5880}, emulação de latência WAN com \texttt{tc netem}~\cite{tc:netem} e retirada automática de rotas por \textit{health check}.
@@ -18,16 +16,13 @@
     \item Camada~3 --- Aplicação com Estado e Base de Dados Geodistribuída: uma aplicação \textit{web} de carrinho de compras em FastAPI, sem estado local, suportada por duas arquiteturas contrastantes de armazenamento distribuído entre zonas --- Redis com Sentinel (replicação assíncrona, perfil AP/EL) e CockroachDB com consenso Raft (replicação síncrona por maioria, perfil CP/EC)~\cite{app:abadi2012,app:taft2020} --- permitindo medir experimentalmente os compromissos dos teoremas CAP e PACELC.
 \end{enumerate}
 
-\vspace*{8pt}
-\hspace*{12pt}A integração final das três camadas permite demonstrar um cenário de \textit{failover} ponta a ponta: um cliente cria um carrinho de compras na Zona~A, injeta-se uma falha na rede ou nos servidores aplicacionais dessa zona, o BGP desvia o tráfego para a Zona~B, o proxy \texttt{edge-b} renova a afinidade local e o cliente continua a aceder ao seu carrinho preservado sem perda de estado.
+A integração final das três camadas permite demonstrar um cenário de \textit{failover} ponta a ponta: um cliente cria um carrinho de compras na Zona~A, injeta-se uma falha na rede ou nos servidores aplicacionais dessa zona, o BGP desvia o tráfego para a Zona~B, o proxy \texttt{edge-b} renova a afinidade local e o cliente continua a aceder ao seu carrinho preservado sem perda de estado.
 
-\vspace*{12pt}
 \section{Utilização de Inteligência Artificial}
 
-\vspace*{2pt}
-\hspace*{12pt}Em conformidade com as normas do enunciado (alínea~3g), declara-se de forma explícita e transparente que o grupo recorreu a assistentes de Inteligência Artificial (IA) ao longo do desenvolvimento do projeto como ferramentas de apoio técnico, redação assistida e verificação de consistência. Todo o histórico detalhado das interações foi mantido em registo auditável no repositório (\texttt{logs/\allowbreak REGISTO\_IA.md} na Fase~0 e \texttt{logs/\allowbreak <elemento>/\allowbreak REGISTO\_IA.md} nas Fases~1 a~4). A Tabela~\ref{tab:intro:ia} consolida as ferramentas utilizadas, as tarefas assistidas e a validação humana realizada por cada elemento.
+Em conformidade com as normas do enunciado (alínea~3g), declara-se de forma explícita e transparente que o grupo recorreu a assistentes de Inteligência Artificial (IA) ao longo do desenvolvimento do projeto como ferramentas de apoio técnico, redação assistida e verificação de consistência. Todo o histórico detalhado das interações foi mantido em registo auditável no repositório (\texttt{logs/\allowbreak REGISTO\_IA.md} na Fase~0 e \texttt{logs/\allowbreak <elemento>/\allowbreak REGISTO\_IA.md} nas Fases~1 a~4). A Tabela~\ref{tab:intro:ia} consolida as ferramentas utilizadas, as tarefas assistidas e a validação humana realizada por cada elemento.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -37,23 +32,18 @@
 Elemento / Fase & Ferramenta IA & Tarefas assistidas & Validação humana e autoria \\
 \midrule
 Fase~0 (Proposta e organização) & Claude (Anthropic) e Antigravity & Estruturação da proposta inicial, divisão em 3 camadas, definição de \texttt{CONTRATO\_INTERFACES.md}, organização Git e correções iniciais do relatório. & Plano, contrato e escolhas técnicas revistos e aprovados pelos três elementos via Pull Request. \\
-\addlinespace
 Guilherme Ferreira (Camada~1 e Exp.~6.1) & Antigravity & Configurações FRR (BGP/BFD), \textit{docker-compose} isolado e integrado, \textit{scripts} \texttt{healthcheck\_bgp.sh}, \texttt{netem.sh} e Exp.~3.1--3.4/6.1, redação do Cap.~3 e revisão cruzada do Cap.~4. & Execução ao vivo em Docker Desktop, correção da AD do \textit{blackhole}, validação de todas as capturas \texttt{Cap03}/\texttt{Cap06} com \texttt{tshark} e revisão integral do texto. \\
-\addlinespace
 Rodrigo Andrade (Camada~2, IaaS, Caps.~1, 2 e~4) & Antigravity & Comparação técnica de proxies, \texttt{haproxy.cfg}, \textit{stubs}, \textit{scripts} Exp.~4.1--4.2 e \texttt{tshark}, provisionamento Azure CLI (Exp.~4.3), integração \texttt{I3-2}, redação dos Caps.~1, 2, 4 e~6 (secção Edge) e revisão do Cap.~5. & Aprovação da escolha do HAProxy~3.0, execução real das Exp.~4.1--4.2, autenticação e validação das VMs Azure (e respetiva eliminação), conferência de \texttt{MEDICOES.csv} e revisão do texto. \\
-\addlinespace
 Gonçalo Fresco (Camada~3 e Cap.~5) & Claude Code (Claude Opus~5.5) & Estudo CAP/PACELC, aplicação FastAPI (\texttt{main.py}, \texttt{stores.py}), \textit{docker-compose} e \textit{scripts} das Exp.~5.1--5.3 e \texttt{I3-3}, redação do Cap.~5, compilação TeX~Live e revisão cruzada do Cap.~3. & Decisões de arquitetura (convenção RTT, \textit{leaseholder} na Zona~B), execução e repetição das experiências, validação de \texttt{Cap05-01..03}, revisão técnica e verificação em TeX~Live. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\hspace*{12pt}Sublinha-se uma regra metodológica estritamente cumprida em todo o relatório: nenhuma medição numérica, saída de comando ou captura de pacotes foi fabricada ou estimada por IA. Todos os valores presentes nas tabelas e discussões dos Capítulos~\ref{cap:rede} a~\ref{cap:integracao} provêm diretamente de execuções experimentais reais em Docker Desktop e Microsoft Azure, registadas nos ficheiros \texttt{MEDICOES.csv} e comprovadas nas capturas \texttt{.pcapng} entregues com o projeto. A responsabilidade técnica, a interpretação científica e a defesa individual de cada camada pertencem integralmente aos autores.
+Sublinha-se uma regra metodológica estritamente cumprida em todo o relatório: nenhuma medição numérica, saída de comando ou captura de pacotes foi fabricada ou estimada por IA. Todos os valores presentes nas tabelas e discussões dos Capítulos~\ref{cap:rede} a~\ref{cap:integracao} provêm diretamente de execuções experimentais reais em Docker Desktop e Microsoft Azure, registadas nos ficheiros \texttt{MEDICOES.csv} e comprovadas nas capturas \texttt{.pcapng} entregues com o projeto. A responsabilidade técnica, a interpretação científica e a defesa individual de cada camada pertencem integralmente aos autores.
 
-\vspace*{12pt}
 \section{Estrutura do Relatório}
 
-\vspace*{2pt}
-\hspace*{12pt}Para além desta introdução, o relatório está organizado em seis capítulos:
+Para além desta introdução, o relatório está organizado em seis capítulos:
 
 \begin{itemize}
     \item Capítulo~\ref{cap:proposta} --- Proposta: apresenta o enquadramento do tema reformulado para \textit{Global CDN}, os objetivos teóricos e experimentais, as questões de investigação, as decisões tecnológicas, a arquitetura global em três camadas, o contrato de interfaces, os riscos e o plano de trabalho.

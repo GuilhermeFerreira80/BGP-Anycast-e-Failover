@@ -29,11 +29,15 @@
 \usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc}
 \usepackage{listings}
 \usepackage{enumitem}
-\setlist{itemsep=2pt,topsep=4pt}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.05}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
 
 % Listagens (configuracoes, comandos)
 \lstset{
-  basicstyle=\ttfamily\footnotesize,
+  basicstyle=\ttfamily\scriptsize,
   breaklines=true,
   frame=single,
   rulecolor=\color{black!30},
@@ -41,7 +45,9 @@
   columns=fullflexible,
   keepspaces=true,
   showstringspaces=false,
-  xleftmargin=6pt, xrightmargin=6pt
+  aboveskip=5pt,
+  belowskip=5pt,
+  xleftmargin=4pt, xrightmargin=4pt
 }
 
 % Marcador visivel para o que o grupo TEM de preencher/validar

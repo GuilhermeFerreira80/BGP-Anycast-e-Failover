@@ -3,137 +3,85 @@
 %--------------------------------------
 \chapter{Proposta}\label{cap:proposta}
 
-\vspace*{10pt}
-\hspace*{12pt}O presente capítulo apresenta a proposta do projeto autónomo desenvolvido no âmbito da unidade curricular de Disponibilidade e Desempenho (DD), do curso de Licenciatura em Engenharia Informática do Departamento de Engenharia Informática e de Sistemas (DEIS) do ISEC, pelo Grupo~04 (\texttt{Grp04}). A proposta original focada em BGP \textit{Anycast} e \textit{Failover} de Camada de Rede foi reformulada e alargada para uma prova de conceito completa de uma \textit{Global CDN} em três camadas: encaminhamento \textit{anycast} com BGP e BFD (Camada~1), \textit{reverse proxy} com \textit{caching} HTTP e \textit{session stickiness} (Camada~2) e aplicação \textit{web} com estado geodistribuído entre duas zonas (Camada~3).
+O presente capítulo apresenta a proposta do projeto autónomo desenvolvido na unidade curricular de Disponibilidade e Desempenho (DD), do curso de Licenciatura em Engenharia Informática do Departamento de Engenharia Informática e de Sistemas (DEIS) do ISEC, pelo Grupo~04 (\texttt{Grp04}). A proposta original focada em BGP \textit{Anycast} foi alargada para uma prova de conceito completa de uma \textit{Global CDN} em três camadas: encaminhamento \textit{anycast} com BGP e BFD (Camada~1), \textit{reverse proxy} com \textit{caching} HTTP e \textit{session stickiness} (Camada~2) e aplicação \textit{web} com estado geodistribuído entre duas zonas (Camada~3).
 
-\vspace*{12pt}
-\section{Tema e Motivação}
-\vspace*{10pt}
+\section{Tema, Motivação e Enquadramento}
 
-\hspace*{12pt}Numa arquitetura \textit{unicast} tradicional, um endereço IP identifica um único ponto de destino, tornando o serviço vulnerável a falhas localizadas e obrigando utilizadores distantes a percorrer múltiplos enlaces WAN. Em IP \textit{anycast}, o mesmo prefixo IP (\texttt{/24} em IPv4) é anunciado simultaneamente por vários centros de dados através do protocolo BGP (\textit{Border Gateway Protocol})~\cite{bgp:rfc4786}. A rede encaminha cada cliente para a instância topologicamente mais próxima e, se uma zona deixar de anunciar o prefixo, o tráfego converge automaticamente para as zonas sobreviventes sem qualquer reconfiguração do cliente.
+Em IP \textit{anycast}, o mesmo prefixo IP (\texttt{/24} em IPv4) é anunciado simultaneamente por vários centros de dados através do protocolo BGP~\cite{bgp:rfc4786}. A rede encaminha cada cliente para a instância topologicamente mais próxima e, se uma zona deixar de anunciar o prefixo, o tráfego converge automaticamente para as zonas sobreviventes sem reconfiguração do cliente.
 
-\vspace*{8pt}
-\hspace*{12pt}Contudo, numa \textit{Global CDN} real~\cite{edge:nygren2010}, o encaminhamento \textit{anycast} resolve apenas o acesso ao ponto de presença (\textit{edge}) mais próximo. Para oferecer simultaneamente baixo tempo de resposta e continuidade de sessões interativas perante falhas, é indispensável articular três níveis: (i) encaminhamento inter-domínio com deteção rápida de falhas e sinalização de saúde; (ii) uma camada \textit{edge} capaz de servir conteúdos estáticos em cache~\cite{edge:rfc9111} e distribuir tráfego dinâmico com afinidade controlada~\cite{edge:rfc6265}; e (iii) uma camada de persistência geodistribuída que enfrente na prática os compromissos dos teoremas CAP e PACELC~\cite{app:brewer2012,app:abadi2012}. Uma configuração deficiente em qualquer destas camadas pode provocar indisponibilidade global ou perda de dados, como ilustram incidentes públicos de BGP~\cite{bgp:cloudflare_incident} e cenários de \textit{split-brain} em bases de dados replicadas~\cite{app:redissentinel}.
+Numa \textit{Global CDN} real~\cite{edge:nygren2010}, o \textit{anycast} resolve apenas o acesso ao ponto de presença (\textit{edge}) mais próximo. Para oferecer baixo tempo de resposta e continuidade de sessões interativas perante falhas, é indispensável articular: (i) encaminhamento inter-domínio com deteção rápida de falhas e sinalização de saúde; (ii) camada \textit{edge} com \textit{caching} HTTP~\cite{edge:rfc9111} e afinidade por \textit{cookie}~\cite{edge:rfc6265}; e (iii) persistência geodistribuída sujeita aos compromissos CAP e PACELC~\cite{app:brewer2012,app:abadi2012}. Uma má configuração pode causar indisponibilidade global ou perda de dados, como ilustram incidentes de BGP~\cite{bgp:cloudflare_incident} e cenários de \textit{split-brain}~\cite{app:redissentinel}.
 
-\vspace*{8pt}
-\hspace*{12pt}O tema cumpre os critérios do enunciado: assenta em normas abertas consolidadas (RFC~4271, RFC~4786, RFC~7094, RFC~5880/5881, RFC~9110/9111 e RFC~6265) e literatura de referência~\cite{bgp:dutt,bgp:def_guide,app:kleppmann2017}, utiliza exclusivamente \textit{software open-source} maduro (FRRouting, HAProxy, FastAPI, CockroachDB, Redis, Docker e Wireshark) e permite experimentação quantitativa rigorosa e reprodutível.
+O tema enquadra-se diretamente nos dois vetores da unidade curricular: mede-se a disponibilidade (tempos de deteção e \textit{failover}, pedidos falhados, durabilidade de escritas) e o desempenho (latência média/p95, débito, taxa de \textit{cache HIT}, descarga dos \textit{backends} e custo em RTTs inter-zona), recorrendo apenas a normas abertas (RFC~4271, 4786, 7094, 5880/5881, 9110/9111, 6265), literatura técnica~\cite{bgp:dutt,bgp:def_guide,app:kleppmann2017} e \textit{software open-source}.
 
-\vspace*{12pt}
-\section{Objetivos}
-\vspace*{10pt}
+\section{Objetivos e Questões de Investigação}
 
-\noindent Objetivos teóricos:
+Os objetivos centrais combinam o estudo teórico de BGP-4/BFD~\cite{bgp:rfc4271,bgp:rfc5880,bgp:rfc5881}, \textit{caching}/\textit{stickiness}~\cite{edge:rfc9111,edge:rfc6265} e CAP/PACELC~\cite{app:gilbert2002,app:abadi2012,app:ongaro2014,app:taft2020} com a construção de um laboratório reprodutível em contentores Docker (2 zonas geográficas, 5 routers FRR, \texttt{tc netem}~\cite{tc:netem}, HAProxy~3.0, FastAPI, CockroachDB e Redis Sentinel), complementado por medições reais de RTT em IaaS pública (\textit{Azure for Students}~\cite{azure:students}) e um ensaio final integrado ponta a ponta. A Tabela~\ref{tab:prop:questoes} mapeia as nove questões de investigação aos respetivos capítulos.
 
-\begin{itemize}
-    \item Compreender o funcionamento do BGP-4~\cite{bgp:rfc4271}, do IP \textit{anycast}~\cite{bgp:rfc4786,bgp:rfc7094} e da deteção rápida de falhas com BFD~\cite{bgp:rfc5880,bgp:rfc5881} numa hierarquia realista de operadores (\textit{Tier-1}, ISP regionais e \textit{Edge Routers}).
-    \item Compreender a semântica de \textit{reverse proxies}, \textit{caching} HTTP (RFC~9111~\cite{edge:rfc9111}), gestão de \textit{cookies} (RFC~6265~\cite{edge:rfc6265}) e \textit{session stickiness} em arquiteturas CDN.
-    \item Compreender os modelos CAP e PACELC~\cite{app:gilbert2002,app:abadi2012}, distinguindo replicação assíncrona (Redis Sentinel) de consenso síncrono por maioria (Raft no CockroachDB~\cite{app:ongaro2014,app:taft2020}).
-\end{itemize}
-
-\noindent Objetivos experimentais:
-
-\begin{itemize}
-    \item Construir um laboratório reprodutível em contentores Docker Compose com duas zonas geográficas completas, interligadas por uma hierarquia de cinco routers FRRouting~10.3.1 com emulação de latência WAN via \texttt{tc netem}~\cite{tc:netem}.
-    \item Medir o tempo de convergência e a perda de pacotes no BGP sob diferentes tipos de falha (paragem de nó, retirada controlada, falha silenciosa com \textit{timers} por omissão, reduzidos e BFD, e falha aplicacional com \textit{health check}), demonstrando que o BGP otimiza políticas e não latência.
-    \item Implementar o proxy \textit{edge} (HAProxy~3.0~LTS) em cada zona e medir o impacto do \textit{caching} HTTP (latência, débito e descarga dos \textit{backends}), da afinidade por \textit{cookie} \texttt{SERVERID} e da deteção de falhas em \texttt{GET /health}.
-    \item Implementar uma aplicação \textit{web} de carrinho de compras em FastAPI e quantificar o atraso de replicação, a latência de escrita em função do RTT inter-zona (0, 30, 60 e 100~ms) e a perda de dados ou indisponibilidade durante quedas de zona e partições de rede.
-    \item Contactar com uma infraestrutura IaaS pública (\textit{Azure for Students}~\cite{azure:students}), medindo RTT real entre regiões geográficas distintas para validar o realismo dos atrasos \texttt{tc netem}.
-    \item Integrar as três camadas sem \textit{stubs} e validar experimentalmente o \textit{failover} ponta a ponta com preservação integral do carrinho de compras após a queda da Zona~A.
-\end{itemize}
-
-\vspace*{12pt}
-\section{Enquadramento na Unidade Curricular}
-\vspace*{10pt}
-
-\hspace*{12pt}O projeto liga diretamente os dois vetores da unidade curricular de Disponibilidade e Desempenho: do lado da disponibilidade, mede-se o tempo de deteção e de recuperação (\textit{failover}) na rede, no proxy \textit{edge} e na base de dados, bem como a fração de pedidos falhados e a durabilidade das escritas confirmadas; do lado do desempenho, medem-se a latência de resposta (média, mediana e p95), o débito (pedidos por segundo), a taxa de \textit{cache HIT}, a descarga dos servidores de origem e o custo de consistência em número de RTTs inter-zona.
-
-\vspace*{12pt}
-\section{Questões de Investigação}
-\vspace*{10pt}
-
-\hspace*{12pt}O trabalho experimental foi orientado por nove questões de investigação, distribuídas pelas três camadas e pela integração final (Tabela~\ref{tab:prop:questoes}):
-
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
 \caption{Questões de investigação e mapeamento para os capítulos experimentais}\label{tab:prop:questoes}
 \begin{tabular}{c p{10.6cm} c}
 \toprule
 \# & Questão de investigação & Capítulo \\
 \midrule
 Q1 & Como anuncia e retira o BGP prefixos \textit{anycast} em falhas abruptas, silenciosas e controladas? & Cap.~\ref{cap:rede} \\
-Q2 & Qual o impacto do \textit{Hold Timer}, da utilização de TCP e do BFD no tempo de deteção e na perda de pacotes? & Cap.~\ref{cap:rede} \\
-Q3 & O BGP seleciona o caminho de menor latência? Como manipulam \texttt{LOCAL\_PREF} e \textit{AS path prepending} a escolha de rota? & Cap.~\ref{cap:rede} \\
-Q4 & O que acontece quando o serviço aplicacional morre com o router BGP ativo, e como resolve um \textit{health check} essa falha? & Caps.~\ref{cap:rede}, \ref{cap:edge} e \ref{cap:integracao} \\
-Q5 & Quanto reduz o \textit{caching} HTTP no \textit{edge} a latência e a carga nos servidores de origem, e como reage o \textit{stickiness} (\texttt{SERVERID}) à queda de um \textit{backend}? & Cap.~\ref{cap:edge} \\
-Q6 & Qual o RTT real entre regiões geográficas distintas em IaaS pública (\textit{Azure}) face aos perfis \texttt{tc netem} emulados? & Cap.~\ref{cap:edge} \\
-Q7 & Qual o compromisso prático entre latência de escrita, atraso de replicação e perda de dados em Redis (assíncrono) versus CockroachDB (Raft) sob RTT crescente e partições? & Cap.~\ref{cap:app} \\
-Q8 & O que acontece a ligações TCP e ao estado de uma sessão (\texttt{SESSIONID} e \texttt{SERVERID}) quando o \textit{anycast} muda a zona de destino a meio de uma utilização ativa~\cite{bgp:rfc7094}? & Cap.~\ref{cap:integracao} \\
-Q9 & Quanto tempo demora o \textit{failover} ponta a ponta nas três camadas integradas (por BFD e por falha aplicacional em cascata) mantendo o carrinho preservado? & Cap.~\ref{cap:integracao} \\
+Q2 & Qual o impacto do \textit{Hold Timer}, de TCP e de BFD no tempo de deteção e perda de pacotes? & Cap.~\ref{cap:rede} \\
+Q3 & O BGP escolhe por latência? Como atuam \texttt{LOCAL\_PREF} e \textit{AS path prepending}? & Cap.~\ref{cap:rede} \\
+Q4 & Como resolve um \textit{health check} a morte da aplicação com o router BGP ainda ativo? & Caps.~\ref{cap:rede}, \ref{cap:edge}, \ref{cap:integracao} \\
+Q5 & Quanto reduz o \textit{caching} HTTP a latência e carga na origem, e como reage \texttt{SERVERID} a falhas? & Cap.~\ref{cap:edge} \\
+Q6 & Qual o RTT real entre regiões no Microsoft Azure face aos perfis \texttt{tc netem} emulados? & Cap.~\ref{cap:edge} \\
+Q7 & Qual o compromisso latência vs durabilidade em Redis (assíncrono) vs CockroachDB (Raft)? & Cap.~\ref{cap:app} \\
+Q8 & O que sucede a TCP e a \texttt{SESSIONID}/\texttt{SERVERID} quando o \textit{anycast} muda de zona~\cite{bgp:rfc7094}? & Cap.~\ref{cap:integracao} \\
+Q9 & Quanto demora o \textit{failover} ponta a ponta (BFD e \textit{health check}) preservando o carrinho? & Cap.~\ref{cap:integracao} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\vspace*{12pt}
-\section{Tecnologias Escolhidas e Justificação}
-\vspace*{10pt}
+\section{Tecnologias Escolhidas e Arquitetura Global}
 
-\hspace*{12pt}Na proposta inicial considerou-se o GNS3 para a emulação da camada de rede. Durante a fase de preparação, o grupo optou por executar as três camadas em Docker Compose sobre um mesmo plano de redes virtuais (\texttt{bridge} com endereçamento IPAM fixo), mantendo a mesma imagem FRRouting~10.3.1 prevista para o GNS3~\cite{frr:docs}. Esta decisão justifica-se por quatro razões técnicas: arranque leve e determinístico de mais de vinte contentores num computador pessoal; reprodutibilidade total por \textit{scripts} versionados em Git sem dependência de imagens de disco proprietárias; integração nativa entre a camada de rede, os proxies \textit{edge} e os contentores de aplicação e base de dados; e captura completa de pacotes com \texttt{tcpdump}/\texttt{tshark} diretamente nos \textit{namespaces} de rede dos contentores. A Tabela~\ref{tab:prop:tech} resume as escolhas tecnológicas por camada.
+Para executar mais de vinte nós num computador pessoal com reprodutibilidade total em Git e capturas \texttt{tcpdump}/\texttt{tshark} nos \textit{namespaces} de rede, optou-se por Docker Compose mantendo a imagem FRRouting~10.3.1 prevista para o GNS3~\cite{frr:docs} (Tabela~\ref{tab:prop:tech}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
 \caption{Tecnologias selecionadas por camada e respetiva justificação}\label{tab:prop:tech}
 \begin{tabular}{p{2.3cm} p{2.9cm} p{8.4cm}}
 \toprule
-Camada & Tecnologia escolhida & Justificação principal face às alternativas \\
+Camada & Tecnologia & Justificação principal face às alternativas \\
 \midrule
-1 --- Rede & FRRouting~10.3.1 + \texttt{tc netem} & \textit{Suite open-source} com BGP-4, BFD e CLI \texttt{vtysh}~\cite{frr:docs}; dispensa licenças (ao contrário de Cisco IOSv) e oferece configuração imperativa adequada a injeção de falhas e política (face ao BIRD~\cite{bird:docs}). \\
-\addlinespace
-2 --- CDN \textit{Edge} & HAProxy~3.0~LTS & Única solução totalmente \textit{open-source} que reúne nativamente cache HTTP, \textit{stickiness} por \textit{cookie} \texttt{SERVERID} e \textit{active health checks} com \texttt{GET /health} condicional (no NGINX, \textit{sticky cookie} e \textit{active health checks} exigem NGINX Plus comercial~\cite{edge:haproxy_docs,edge:nginx_docs}). \\
-\addlinespace
-3 --- Aplicação e Estado & FastAPI + CockroachDB~v24.3.5 e Redis~7.4 (Sentinel) & FastAPI permite implementar de forma concisa a API REST do contrato; CockroachDB (CP/EC via Raft) e Redis Sentinel (AP/EL assíncrono) permitem contrastar diretamente os extremos do modelo PACELC~\cite{app:taft2020,app:redissentinel}. \\
-\addlinespace
-Orquestração e Análise & Docker Compose, Wireshark/\texttt{tshark}, Azure~IaaS & Reprodutibilidade integral por código, inspeção de pacotes ao nível de protocolo~\cite{wireshark:bgp} e validação de latência WAN real em nuvem pública (\textit{Azure for Students}~\cite{azure:students}). \\
+1 --- Rede & FRRouting~10.3.1 + \texttt{tc netem} & \textit{Suite open-source} com BGP-4, BFD e CLI \texttt{vtysh}~\cite{frr:docs}; dispensa licenças (vs Cisco IOSv) e facilita injeção imperativa de falhas (vs BIRD~\cite{bird:docs}). \\
+2 --- CDN \textit{Edge} & HAProxy~3.0~LTS & Solução \textit{open-source} com cache HTTP, \textit{sticky cookie} \texttt{SERVERID} e \texttt{GET /health} condicional nativos (no NGINX requerem NGINX Plus~\cite{edge:haproxy_docs,edge:nginx_docs}). \\
+3 --- Aplicação e Estado & FastAPI + CockroachDB~v24.3.5 e Redis~7.4 & FastAPI implementa de forma concisa a API REST; CockroachDB (CP/EC via Raft) e Redis Sentinel (AP/EL) contrastam diretamente o modelo PACELC~\cite{app:taft2020,app:redissentinel}. \\
+Orquestração e Análise & Docker Compose, Wireshark, Azure~IaaS & Reprodutibilidade integral por código, inspeção de pacotes~\cite{wireshark:bgp} e validação de RTT real em nuvem pública~\cite{azure:students}. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\vspace*{12pt}
-\section{Arquitetura Global e Contrato de Interfaces}
-\vspace*{10pt}
+O grupo fixou antecipadamente um contrato de interfaces (\texttt{docs/\allowbreak CONTRATO\_\allowbreak INTERFACES.md}) com ASNs privados~\cite{bgp:rfc6996}, prefixo \textit{anycast} \texttt{192.168.100.0/24} (VIP \texttt{192.168.100.1/32} na \texttt{lo} de \texttt{edge-a} e \texttt{edge-b}), LANs \textit{unicast} (\texttt{172.16.1.0/24} e \texttt{172.16.2.0/24}) e API HTTP uniforme (\texttt{/health}, \texttt{/static/*}, \texttt{/api/*}). A Figura~\ref{fig:topologia} ilustra a arquitetura global e a Tabela~\ref{tab:prop:divisao} sintetiza a divisão de trabalho.
 
-\hspace*{12pt}Para permitir o desenvolvimento independente em paralelo nas Fases~1 e~2 e garantir o encaixe sem alterações na Fase~3, o grupo fixou antecipadamente um contrato de interfaces (\texttt{docs/\allowbreak CONTRATO\_\allowbreak INTERFACES.md}) definindo sistemas autónomos privados~\cite{bgp:rfc6996}, sub-redes, endereços IP, portas, cabeçalhos HTTP e \textit{endpoints}. A Figura~\ref{fig:topologia} ilustra a arquitetura global integrada das três camadas.
-
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
+\resizebox{0.88\linewidth}{!}{%
 \begin{tikzpicture}[
-  node distance=0.8cm and 1.2cm,
-  rtr/.style={draw, rounded corners=3pt, align=center, minimum width=2.4cm, minimum height=0.85cm, font=\scriptsize, fill=red!8},
-  edg/.style={draw, rounded corners=3pt, align=center, minimum width=2.6cm, minimum height=0.85cm, font=\scriptsize, fill=green!10},
-  app/.style={draw, rounded corners=3pt, align=center, minimum width=2.6cm, minimum height=0.95cm, font=\scriptsize, fill=blue!8},
-  cli/.style={draw, rounded corners=3pt, align=center, minimum width=2.2cm, minimum height=0.75cm, font=\scriptsize, fill=black!7},
+  node distance=0.65cm and 1.0cm,
+  rtr/.style={draw, rounded corners=3pt, align=center, minimum width=2.4cm, minimum height=0.8cm, font=\scriptsize, fill=red!8},
+  edg/.style={draw, rounded corners=3pt, align=center, minimum width=2.6cm, minimum height=0.8cm, font=\scriptsize, fill=green!10},
+  app/.style={draw, rounded corners=3pt, align=center, minimum width=2.7cm, minimum height=0.85cm, font=\scriptsize, fill=blue!8},
+  cli/.style={draw, rounded corners=3pt, align=center, minimum width=2.1cm, minimum height=0.7cm, font=\scriptsize, fill=black!7},
   lab/.style={font=\tiny, fill=white, inner sep=1pt}
 ]
   \node[rtr] (t1) {\texttt{frr-tier1} (AS 65000)\\\texttt{tc netem} RTT 60 ms};
-
-  \node[rtr, below left=0.9cm and 1.1cm of t1] (ispa) {\texttt{frr-isp-a}\\AS 65001};
-  \node[rtr, below right=0.9cm and 1.1cm of t1] (ispb) {\texttt{frr-isp-b}\\AS 65002};
-
-  \node[cli, left=0.8cm of ispa] (clia) {\texttt{client-a}\\10.10.1.100};
-  \node[cli, right=0.8cm of ispb] (clib) {\texttt{client-b}\\10.10.2.100};
-
-  \node[rtr, below=0.8cm of ispa] (ea) {\texttt{frr-edge-a} (AS 65101)\\GW 172.16.1.1};
-  \node[rtr, below=0.8cm of ispb] (eb) {\texttt{frr-edge-b} (AS 65102)\\GW 172.16.2.1};
-
-  \node[edg, below=0.75cm of ea] (pa) {\texttt{edge-a} (HAProxy)\\172.16.1.10 · VIP .100.1};
-  \node[edg, below=0.75cm of eb] (pb) {\texttt{edge-b} (HAProxy)\\172.16.2.10 · VIP .100.1};
-
-  \node[app, below=0.75cm of pa] (aa) {\texttt{app-a1/a2} (.1.21/.22)\\\texttt{db-a1} (.1.31) · Redis};
-  \node[app, below=0.75cm of pb] (ab) {\texttt{app-b1/b2} (.2.21/.22)\\\texttt{db-b1/b2} (.2.31/.32, maioria)};
-
+  \node[rtr, below left=0.8cm and 1.0cm of t1] (ispa) {\texttt{frr-isp-a}\\AS 65001};
+  \node[rtr, below right=0.8cm and 1.0cm of t1] (ispb) {\texttt{frr-isp-b}\\AS 65002};
+  \node[cli, left=0.7cm of ispa] (clia) {\texttt{client-a}\\10.10.1.100};
+  \node[cli, right=0.7cm of ispb] (clib) {\texttt{client-b}\\10.10.2.100};
+  \node[rtr, below=0.65cm of ispa] (ea) {\texttt{frr-edge-a} (AS 65101)\\GW 172.16.1.1};
+  \node[rtr, below=0.65cm of ispb] (eb) {\texttt{frr-edge-b} (AS 65102)\\GW 172.16.2.1};
+  \node[edg, below=0.65cm of ea] (pa) {\texttt{edge-a} (HAProxy)\\172.16.1.10 | VIP .100.1};
+  \node[edg, below=0.65cm of eb] (pb) {\texttt{edge-b} (HAProxy)\\172.16.2.10 | VIP .100.1};
+  \node[app, below=0.65cm of pa] (aa) {\texttt{app-a1/a2} (.1.21/.22)\\\texttt{db-a1} (.1.31) | Redis};
+  \node[app, below=0.65cm of pb] (ab) {\texttt{app-b1/b2} (.2.21/.22)\\\texttt{db-b1/b2} (.2.31/.32, maioria)};
   \draw (t1) -- node[lab]{eBGP 10.0.1.0/29} (ispa);
   \draw (t1) -- node[lab]{eBGP 10.0.2.0/29} (ispb);
   \draw (clia) -- (ispa);
@@ -144,68 +92,23 @@ Orquestração e Análise & Docker Compose, Wireshark/\texttt{tshark}, Azure~Iaa
   \draw (eb) -- node[lab]{LAN B 172.16.2.0/24} (pb);
   \draw (pa) -- (aa);
   \draw (pb) -- (ab);
-\end{tikzpicture}
+\end{tikzpicture}%
+}
 \caption{Arquitetura global integrada da \textit{Global CDN} em três camadas e duas zonas geográficas}
 \label{fig:topologia}
 \end{figure}
 
-\hspace*{12pt}Os pontos centrais do contrato de interfaces são:
-
-\begin{itemize}
-    \item Prefixo \textit{anycast} anunciado por \texttt{frr-edge-a} (AS~65101) e \texttt{frr-edge-b} (AS~65102): \texttt{192.168.100.0/24}, com VIP de serviço \texttt{192.168.100.1/32} configurado na interface \texttt{lo} de \texttt{edge-a} e \texttt{edge-b}.
-    \item LANs das zonas anunciadas em \textit{unicast} (\texttt{172.16.1.0/24} na Zona~A e \texttt{172.16.2.0/24} na Zona~B), permitindo que o tráfego de replicação da base de dados atravesse a hierarquia FRR e o \texttt{tc netem} do \texttt{frr-tier1}.
-    \item API HTTP uniforme: \texttt{GET /health} no proxy (200 se existir pelo menos um nó aplicacional saudável, 503 caso contrário, consultado pelo \textit{health check} BGP), \texttt{/static/*} em cache com \texttt{X-Cache-Status} (\texttt{HIT}/\texttt{MISS}) e \texttt{/api/*} sem cache (\texttt{BYPASS}) com afinidade via \textit{cookie} \texttt{SERVERID} e sessão aplicacional em \texttt{SESSIONID}.
-    \item Convenção de ficheiros de captura Wireshark: \texttt{DD-2627-Proj-Grp04-CapXX-NN.pcapng}, em que \texttt{XX} identifica o capítulo (\texttt{03} rede, \texttt{04} \textit{edge}, \texttt{05} aplicação e \texttt{06} integração).
-\end{itemize}
-
-\vspace*{12pt}
-\section{Plano Experimental e Métricas de Avaliação}\label{sec:guiao}
-\vspace*{10pt}
-
-\hspace*{12pt}O guião laboratorial completo foi dividido em dez experiências isoladas (Capítulos~\ref{cap:rede}, \ref{cap:edge} e~\ref{cap:app}) e uma experiência integrada ponta a ponta (Capítulo~\ref{cap:integracao}), todas automatizadas por \textit{scripts} reprodutíveis e com medições reais registadas em ficheiros CSV:
-
-\begin{itemize}
-    \item Camada~1 (Experiências~3.1 a~3.4): estabelecimento eBGP e áreas de captação (\textit{catchments}); \textit{failover} por paragem de nó, retirada controlada e falha silenciosa (\textit{timers} por omissão, reduzidos e BFD); efeito do \texttt{tc netem} e de políticas (\texttt{LOCAL\_PREF} e \textit{AS path prepending}); e retirada automática do prefixo por \textit{health check}.
-    \item Camada~2 e IaaS (Experiências~4.1 a~4.3): comparação \textit{cache} HIT versus MISS (latência, p95, débito e carga nos \textit{backends}); \textit{session stickiness} por \texttt{SERVERID}, \textit{failover} de um nó e deteção de queda total em \texttt{GET /health}; e medição de RTT real (ICMP e HTTP/TCP) entre duas máquinas virtuais em regiões distintas do Microsoft Azure.
-    \item Camada~3 (Experiências~5.1 a~5.3): atraso de replicação entre zonas; latência de escrita em função do RTT inter-zona (0, 30, 60 e 100~ms) e da localização do \textit{leaseholder}; e comportamento perante queda de zona e partição de rede (indisponibilidade e perda de escritas confirmadas).
-    \item Integração (Experiência~6.1): criação de carrinho na Zona~A, injeção de falha silenciosa com BFD e de falha aplicacional total com \textit{health check}, medição do tempo de interrupção e verificação da preservação do carrinho na Zona~B.
-\end{itemize}
-
-\vspace*{12pt}
-\section{Riscos, Mitigações e Divisão de Trabalho}
-\vspace*{10pt}
-
-\hspace*{12pt}A Tabela~\ref{tab:riscos} identifica os principais riscos técnicos previstos no arranque do projeto e as respetivas mitigações adotadas, e a Tabela~\ref{tab:prop:divisao} sintetiza a divisão de responsabilidades pelos três elementos do Grupo~04.
-
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4pt}
-\caption{Riscos identificados e respetivas mitigações}\label{tab:riscos}
-\begin{tabular}{p{5.8cm} p{7.8cm}}
-\toprule
-Risco & Mitigação adotada \\
-\midrule
-Sobrecarga de recursos ou incompatibilidade de imagens em GNS3 & Migração para Docker Compose com imagens oficiais leves (FRRouting~10.3.1, HAProxy~3.0~Alpine, Python~3.12, CockroachDB e Redis), mantendo total reprodutibilidade. \\
-Conflitos de integração entre três camadas desenvolvidas em paralelo & Contrato de interfaces fixo (\texttt{CONTRATO\_INTERFACES.md}), desenvolvimento isolado com \textit{stubs}, ramos Git dedicados (\texttt{guilherme}, \texttt{rodrigo}, \texttt{goncalo}) e redes Docker externas partilhadas (\texttt{grp04-zona-a}/\texttt{b}). \\
-Comportamentos por omissão dos protocolos (política eBGP, \textit{timers}, \textit{leaseholder}, \textit{timeouts}) & Validação sistemática em capturas Wireshark, fixação explícita de \texttt{lease\_preferences}, ajuste de \texttt{statement\_timeout} (2~s), \texttt{timeout check} (3~s) e \texttt{option redispatch 1}. \\
-Variabilidade das medições e consumo de créditos na nuvem & Execução automatizada com múltiplas repetições (reportando média/mediana e dispersão) e eliminação imediata do grupo de recursos Azure após recolha dos dados. \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[H]
-\centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
 \caption{Divisão de trabalho e responsabilidades no Grupo~04}\label{tab:prop:divisao}
-\begin{tabular}{p{3.0cm} p{4.6cm} p{2.8cm} p{2.8cm}}
+\begin{tabular}{p{2.9cm} p{5.0cm} p{3.1cm} p{2.4cm}}
 \toprule
-Elemento & Camada / Responsabilidade técnica & Capítulos & Revisão cruzada \\
+Elemento & Camada / Responsabilidade técnica & Capítulos & Revisão \\
 \midrule
-Guilherme Ferreira & Camada~1 (FRR, BGP \textit{Anycast}, BFD, \texttt{tc netem}, \textit{health check}), orquestração integrada e Anexos & Cap.~\ref{cap:rede}, Cap.~\ref{cap:integracao} (rede) e Anexos & Revê Cap.~\ref{cap:edge} \\
-Rodrigo Andrade & Camada~2 (HAProxy~3.0, \textit{caching}, \textit{stickiness}, \texttt{/health}), experiência IaaS Azure e Caps.~1--2 & Caps.~\ref{cap:intro}, \ref{cap:proposta}, \ref{cap:edge} e \ref{cap:integracao} (\textit{edge}) & Revê Cap.~\ref{cap:app} \\
-Gonçalo Fresco & Camada~3 (FastAPI, Redis Sentinel, CockroachDB/Raft), Fase~0, Resumo/\textit{Abstract} e Conclusão & Resumo, Cap.~\ref{cap:app}, Cap.~\ref{cap:integracao} (app) e Cap.~\ref{cap:conclusao} & Revê Cap.~\ref{cap:rede} \\
+Guilherme Ferreira & Camada~1 (FRR, BGP \textit{Anycast}, BFD, \texttt{tc netem}, \textit{health check}), integração e Anexos & Cap.~\ref{cap:rede}, Cap.~\ref{cap:integracao} (rede), Anexo~A & Cap.~\ref{cap:edge} \\
+Rodrigo Andrade & Camada~2 (HAProxy~3.0, \textit{caching}, \textit{stickiness}, \texttt{/health}), Azure IaaS e Caps.~1--2 & Caps.~\ref{cap:intro}, \ref{cap:proposta}, \ref{cap:edge}, \ref{cap:integracao} (\textit{edge}) & Cap.~\ref{cap:app} \\
+Gonçalo Fresco & Camada~3 (FastAPI, Redis Sentinel, CockroachDB/Raft), Fase~0, Resumo e Conclusão & Resumo, Cap.~\ref{cap:app}, Cap.~\ref{cap:integracao} (app), Cap.~\ref{cap:conclusao} & Cap.~\ref{cap:rede} \\
 \bottomrule
 \end{tabular}
 \end{table}
