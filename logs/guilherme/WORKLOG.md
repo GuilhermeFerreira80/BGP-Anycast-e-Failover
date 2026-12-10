@@ -5,6 +5,20 @@
 
 ---
 
+### 2026-12-10 14:50 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** I3-5 (alinhamento da secção Guilherme do Cap. 6 com diagnóstico do *leaseholder* do Gonçalo)
+- **Objetivo:** Corrigir a explicação dos 8,69 s na repetição 1 da Exp. 6.1 em `relatorio/Capitulos/capitulo6.tex`, alinhando-a com o diagnóstico comprovado em `Cap06-03.pcapng` (transferência do *leaseholder* CockroachDB da Zona A para a Zona B, e não arranque das capturas).
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo6.tex`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** `0` `\textbf`/`\bfseries`/`\text{`; coerência total entre as secções de Rede e Aplicação do Capítulo 6.
+- **Próximo passo:** Integrar as 3 branches finais (`guilherme`, `rodrigo`, `goncalo`) na `main`, corrigir a quebra do URL longo da Cloudflare na bibliografia (`xurl`) e gerar o pacote final Overleaf + PDF (`F4-3`).
+
+### 2026-12-10 10:53 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** F4-3 (Anexo A completo — estrutura, inventário das 13 capturas, configs FRR e instruções de reprodução)
+- **Objetivo:** Substituir o placeholder `\preencher` de `relatorio/Anexos/anexoA.tex` pelo Anexo A completo, documentando a estrutura do repositório, o inventário das 13 capturas `Cap03..Cap06`, os excertos FRR e a sequência de reprodução do ambiente integrado.
+- **Ficheiros alterados:** `relatorio/Anexos/anexoA.tex`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Validado: `0` ocorrências de `\textbf`/`\bfseries`/`\text{`/`\preencher`; todas as 13 capturas referenciadas existem em `capturas/`.
+- **Próximo passo:** Aguardar o fecho de `I3-5` + `F4-1` (Rodrigo) e `I3-5` + `F4-2` (Gonçalo), integrar tudo na `main` e gerar o pacote final Overleaf + PDF (`F4-3` fecho).
+
 ### 2026-12-10 10:45 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** I3-4, I3-5 (Exp. 6.1 integrada concluída + Secção Guilherme do Capítulo 6)
 - **Objetivo:** Arrancar as 3 camadas integradas (`I3-1` + `I3-2` + `I3-3`), validar ponta a ponta (`test_integracao_edge.sh` 10 PASS | 0 FAIL), executar a Experiência 6.1 (`scripts/rede/exp61_integracao.py`) com `tc netem 60 ms`, gravar as 3 capturas simultâneas (`Cap06-01`, `Cap06-02`, `Cap06-03`), preencher `logs/integracao/MEDICOES.csv` e redigir a secção Guilherme em `relatorio/Capitulos/capitulo6.tex`.
