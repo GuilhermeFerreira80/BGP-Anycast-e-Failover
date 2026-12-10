@@ -1,0 +1,78 @@
+# Camada 2 — CDN Edge (Fase 3: Integração I3-2 — sem stubs)
+# Responsável: Rodrigo Andrade (branch rodrigo)
+# Contrato: docs/CONTRATO_INTERFACES.md | Coordenação: docs/TODO_FASE3_FASE4.md
+#
+# Encaixa diretamente nas redes externas criadas pela Camada 1 (I3-1):
+#   1. Primeiro subir Camada 1: bash scripts/rede/integracao_rede.sh up
+#      (cria grp04-zona-a 172.16.1.0/24 e grp04-zona-b 172.16.2.0/24 com GW Docker .254)
+#   2. Depois subir Camada 2:  docker compose -f edge/docker-compose.integrado.yml up -d --build
+#
+# Substitui stub-edge-a e stub-edge-b pelos proxies HAProxy 3.0 LTS reais:
+#   - edge-a: 172.16.1.10 (grp04-zona-a, rota via 172.16.1.1 = frr-edge-a, VIP 192.168.100.1/32 na lo)
+#             -> encaminha para app-a1 (172.16.1.21:8000) e app-a2 (172.16.1.22:8000)
+#   - edge-b: 172.16.2.10 (grp04-zona-b, rota via 172.16.2.1 = frr-edge-b, VIP 192.168.100.1/32 na lo)
+#             -> encaminha para app-b1 (172.16.2.21:8000) e app-b2 (172.16.2.22:8000)
+#
+# Nota: não expõe a porta 8080 no host para evitar conflito com a UI do CockroachDB (db-b1:8080).
+# Painéis de estatísticas locais: edge-a em 127.0.0.1:8404/stats, edge-b em 127.0.0.1:8405/stats.
+
+name: grp04-edge
+
+services:
+  edge-a:
+    build:
+      context: ./haproxy
+    image: grp04-edge:latest
+    container_name: edge-a
+    hostname: edge-a
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    environment:
+      EDGE_NODE: "edge-a"
+      ANYCAST_VIP: "192.168.100.1/32"
+      GATEWAY_IP: "172.16.1.1"
+      APP1_NAME: "app-a1"
+      APP1_HOST: "172.16.1.21"
+      APP2_NAME: "app-a2"
+      APP2_HOST: "172.16.1.22"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "127.0.0.1:${STATS_PORT_A:-8404}:8404"
+    networks:
+      zona-a:
+        ipv4_address: 172.16.1.10
+
+  edge-b:
+    build:
+      context: ./haproxy
+    image: grp04-edge:latest
+    container_name: edge-b
+    hostname: edge-b
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    environment:
+      EDGE_NODE: "edge-b"
+      ANYCAST_VIP: "192.168.100.1/32"
+      GATEWAY_IP: "172.16.2.1"
+      APP1_NAME: "app-b1"
+      APP1_HOST: "172.16.2.21"
+      APP2_NAME: "app-b2"
+      APP2_HOST: "172.16.2.22"
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "127.0.0.1:${STATS_PORT_B:-8405}:8404"
+    networks:
+      zona-b:
+        ipv4_address: 172.16.2.10
+
+networks:
+  zona-a:
+    external: true
+    name: grp04-zona-a
+  zona-b:
+    external: true
+    name: grp04-zona-b
