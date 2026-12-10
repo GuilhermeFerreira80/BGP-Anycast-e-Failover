@@ -100,3 +100,32 @@ docker run -d --name t-redis --network t redis:7.4
 docker run -d --name t-app --network t -p 8001:8000 -e STATE_BACKEND=redis -e REDIS_URL=redis://t-redis:6379/0 grp04-app
 python scripts/app/smoke_test.py http://localhost:8001
 ```
+
+## Modo integrado (Fase 3, I3-3) — [`docker-compose.integrado.yml`](docker-compose.integrado.yml)
+
+Os mesmos nós, IPs, base de dados e *leaseholder* em B, mas **sem o contentor `wan`**: os contentores entram nas redes `grp04-zona-a` / `grp04-zona-b` criadas pela Camada 1 e o tráfego entre zonas passa pelos 5 routers FRR e pelo `tc netem` do `frr-tier1`.
+
+```bash
+bash scripts/rede/integracao_rede.sh up                              # 1. Camada 1 (Guilherme): routers + redes das zonas
+sh scripts/app/integracao_app.sh up                                  # 2. Camada 3: app + BD, rotas via .1, cockroach init, lease em B
+docker compose -f edge/docker-compose.integrado.yml up -d --build    # 3. Camada 2 (Rodrigo): edge-a / edge-b com o VIP
+sh scripts/app/integracao_app.sh verificar                           # testes do I3-3
+```
+
+Rotas instaladas em cada contentor da zona `<z>` (por um contentor auxiliar, porque as imagens do CockroachDB e do Redis não têm `ip`):
+
+| Destino | Via | Para quê |
+|---|---|---|
+| `172.16.<outra>.0/24` | `172.16.<z>.1` (`frr-edge-<z>`) | replicação CockroachDB/Redis e Sentinel entre zonas, pelos FRR + `netem` |
+| `10.10.0.0/16` | `172.16.<z>.1` | respostas diretas aos clientes `client-a` / `client-b` |
+| omissão | `172.16.<z>.254` (Docker) | portas publicadas no anfitrião (`127.0.0.1:8011/8012/8021/8022`, UI `8080`) |
+
+**Depois de reiniciar ou voltar a arrancar um contentor** (por exemplo, quando a Zona A volta na Exp. 6.1), as rotas perdem-se: correr `integracao_app.sh rotas`, ou deixar `integracao_app.sh vigiar` a correr noutro terminal, que as repõe sozinho a cada arranque.
+
+Resultado da validação (2026-12-10, ambiente integrado com as branches `guilherme` `a04c1e6` e `rodrigo` `07b506c`): `verificar` → **TUDO OK**:
+- caminho `app-a1 → db-b1` com 6 saltos (`172.16.1.1 → 10.1.1.1 → 10.0.1.1 → 10.0.2.2 → 10.2.1.2 → db-b1`);
+- RTT 0,155 ms sem `netem` e 60,366 ms com `scripts/rede/netem.sh set 60` no `frr-tier1`;
+- 3 nós CockroachDB vivos e `/health` 200 nos 4 nós;
+- `smoke_test` TUDO OK;
+- `edge-a` / `edge-b` com `healthy_backends: 2`;
+- `client-a` → VIP `192.168.100.1` → `edge-a` → `app-a1` (POST 201), e `client-b` → VIP → `edge-b` → `app-b1` lê o mesmo carrinho com o mesmo `SESSIONID`.

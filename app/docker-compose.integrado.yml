@@ -1,0 +1,183 @@
+# Camada 3 (Gonçalo) — modo INTEGRADO (Fase 3, I3-3)
+# Contrato: docs/CONTRATO_INTERFACES.md | Coordenação: docs/TODO_FASE3_FASE4.md
+#
+# Diferenças face a app/docker-compose.yml (Fases 1/2, ambiente isolado):
+#   - SEM o contentor "wan" temporário: o tráfego entre zonas passa pelos routers FRR
+#     do Guilherme (frr-edge-a 172.16.1.1 / frr-edge-b 172.16.2.1) e pelo tc netem do frr-tier1.
+#   - As redes das zonas NÃO são criadas aqui: são as redes externas grp04-zona-a e
+#     grp04-zona-b, criadas pela Camada 1 (gns3/docker-compose.integrado.yml, I3-1).
+#   - Os IPs, a base de dados, o leaseholder em B e a app são iguais aos das Fases 1/2.
+#
+# NÃO usar "docker compose up" diretamente: usar
+#   1. bash scripts/rede/integracao_rede.sh up                 (Camada 1, Guilherme)
+#   2. sh scripts/app/integracao_app.sh up                     (esta camada: rotas via FRR + cockroach init)
+#   3. docker compose -f edge/docker-compose.integrado.yml up -d --build   (Camada 2, Rodrigo)
+#
+# Backend de estado da app: STATE_BACKEND=cockroach (omissão) ou redis
+
+name: grp04-app
+
+x-app: &app
+  build: ./service
+  image: grp04-app
+  restart: unless-stopped
+  cap_add: [NET_ADMIN]
+
+x-crdb: &crdb
+  image: cockroachdb/cockroach:v24.3.5
+  restart: unless-stopped
+  cap_add: [NET_ADMIN]
+
+x-redis: &redis
+  image: redis:7.4
+  restart: unless-stopped
+  cap_add: [NET_ADMIN]
+
+networks:
+  zona-a:
+    external: true
+    name: grp04-zona-a     # 172.16.1.0/24, gateway Docker .254, frr-edge-a em .1
+  zona-b:
+    external: true
+    name: grp04-zona-b     # 172.16.2.0/24, gateway Docker .254, frr-edge-b em .1
+
+services:
+  # ---------------------------------------------------------------- CockroachDB (3 nós, maioria na Zona B)
+  db-a1:
+    <<: *crdb
+    container_name: db-a1
+    hostname: db-a1
+    command: >
+      start --insecure --advertise-addr=172.16.1.31
+      --join=172.16.1.31,172.16.2.31,172.16.2.32
+      --locality=region=zona-a
+      --cache=128MiB --max-sql-memory=128MiB
+    networks:
+      zona-a: { ipv4_address: 172.16.1.31 }
+
+  db-b1:
+    <<: *crdb
+    container_name: db-b1
+    hostname: db-b1
+    command: >
+      start --insecure --advertise-addr=172.16.2.31
+      --join=172.16.1.31,172.16.2.31,172.16.2.32
+      --locality=region=zona-b
+      --cache=128MiB --max-sql-memory=128MiB
+    ports: ["127.0.0.1:8080:8080"]   # consola web do CockroachDB (o edge integrado não usa a 8080)
+    networks:
+      zona-b: { ipv4_address: 172.16.2.31 }
+
+  db-b2:
+    <<: *crdb
+    container_name: db-b2
+    hostname: db-b2
+    command: >
+      start --insecure --advertise-addr=172.16.2.32
+      --join=172.16.1.31,172.16.2.31,172.16.2.32
+      --locality=region=zona-b
+      --cache=128MiB --max-sql-memory=128MiB
+    networks:
+      zona-b: { ipv4_address: 172.16.2.32 }
+
+  # ---------------------------------------------------------------- Redis (primário A, réplica B) + 3 Sentinels
+  redis-a1:
+    <<: *redis
+    container_name: redis-a1
+    command: redis-server --appendonly no --replica-announce-ip 172.16.1.35
+    networks:
+      zona-a: { ipv4_address: 172.16.1.35 }
+
+  redis-b1:
+    <<: *redis
+    container_name: redis-b1
+    command: redis-server --appendonly no --replica-announce-ip 172.16.2.35 --replicaof 172.16.1.35 6379
+    networks:
+      zona-b: { ipv4_address: 172.16.2.35 }
+
+  sentinel-a1: &sentinel
+    <<: *redis
+    container_name: sentinel-a1
+    environment: { ANNOUNCE_IP: 172.16.1.36 }
+    command:
+      - sh
+      - -c
+      - |
+        cat > /tmp/sentinel.conf <<EOF
+        port 26379
+        sentinel announce-ip $${ANNOUNCE_IP}
+        sentinel monitor mymaster 172.16.1.35 6379 2
+        sentinel down-after-milliseconds mymaster 5000
+        sentinel failover-timeout mymaster 15000
+        sentinel parallel-syncs mymaster 1
+        EOF
+        exec redis-server /tmp/sentinel.conf --sentinel
+    networks:
+      zona-a: { ipv4_address: 172.16.1.36 }
+
+  sentinel-b1:
+    <<: *sentinel
+    container_name: sentinel-b1
+    environment: { ANNOUNCE_IP: 172.16.2.36 }
+    networks:
+      zona-b: { ipv4_address: 172.16.2.36 }
+
+  sentinel-b2:
+    <<: *sentinel
+    container_name: sentinel-b2
+    environment: { ANNOUNCE_IP: 172.16.2.37 }
+    networks:
+      zona-b: { ipv4_address: 172.16.2.37 }
+
+  # ---------------------------------------------------------------- App (2 nós por zona)
+  app-a1:
+    <<: *app
+    container_name: app-a1
+    hostname: app-a1
+    environment: &env-a
+      NODE_NAME: app-a1
+      ZONE: A
+      STATE_BACKEND: ${STATE_BACKEND:-cockroach}
+      COCKROACH_DSN: postgresql://root@172.16.1.31:26257,172.16.2.31:26257,172.16.2.32:26257/defaultdb?sslmode=disable
+      REDIS_SENTINELS: 172.16.1.36:26379,172.16.2.36:26379,172.16.2.37:26379
+      REDIS_MASTER_NAME: mymaster
+    ports: ["127.0.0.1:8011:8000"]
+    networks:
+      zona-a: { ipv4_address: 172.16.1.21 }
+
+  app-a2:
+    <<: *app
+    container_name: app-a2
+    hostname: app-a2
+    environment:
+      <<: *env-a
+      NODE_NAME: app-a2
+    ports: ["127.0.0.1:8012:8000"]
+    networks:
+      zona-a: { ipv4_address: 172.16.1.22 }
+
+  app-b1:
+    <<: *app
+    container_name: app-b1
+    hostname: app-b1
+    environment: &env-b
+      NODE_NAME: app-b1
+      ZONE: B
+      STATE_BACKEND: ${STATE_BACKEND:-cockroach}
+      COCKROACH_DSN: postgresql://root@172.16.2.31:26257,172.16.2.32:26257,172.16.1.31:26257/defaultdb?sslmode=disable
+      REDIS_SENTINELS: 172.16.2.36:26379,172.16.2.37:26379,172.16.1.36:26379
+      REDIS_MASTER_NAME: mymaster
+    ports: ["127.0.0.1:8021:8000"]
+    networks:
+      zona-b: { ipv4_address: 172.16.2.21 }
+
+  app-b2:
+    <<: *app
+    container_name: app-b2
+    hostname: app-b2
+    environment:
+      <<: *env-b
+      NODE_NAME: app-b2
+    ports: ["127.0.0.1:8022:8000"]
+    networks:
+      zona-b: { ipv4_address: 172.16.2.22 }
