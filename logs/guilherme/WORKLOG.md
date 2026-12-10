@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-10 00:18 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** F4-4 (Revisão cruzada do Capítulo 4 — Rodrigo)
+- **Objetivo:** Rever `relatorio/Capitulos/capitulo4.tex` (`07b506c`), cruzar todos os valores com `logs/rodrigo/MEDICOES.csv`, validar `Cap04-01..03.pcapng` com `tshark` e verificar as regras do docente.
+- **Ficheiros alterados:** `logs/guilherme/REVISAO_CAP4.md`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Cap. 4 sem `\textbf`/`\text{`, 9/9 citações válidas em `edge.bib`, todas as contagens de `Cap04-01..03` confirmadas com `tshark`. Assinalados 3 pontos construtivos (`A1`: acrescentar `tempo_recuperacao_ms` nas 3 linhas da Exp. 4.2 em `MEDICOES.csv`; `A2`: verificar largura das Tabelas 4.2/4.3 no PDF; `A3`: filtros Wireshark explícitos).
+- **Próximo passo:** Enviar `logs/guilherme/REVISAO_CAP4.md` ao Rodrigo e aguardar o `I3-3` do Gonçalo para avançar para a integração completa (`I3-4`).
+
 ### 2026-12-09 23:55 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** F4-4 (incorporação da revisão cruzada do Gonçalo ao Capítulo 3 — `REVISAO_CAP3.md`)
 - **Objetivo:** Corrigir todos os pontos da revisão do Gonçalo (`A1`, `A2`, `A4`, `B1`–`B5`, `C1`, `C4`): explicar `1 s + t_sondagem` na Exp. 3.4 (`A1`); corrigir `scripts/rede/exp32_failover_bfd.py` para resolver interfaces dinamicamente após `docker stop/start`, esperar `BFD Up` e gravar timestamps UTC exatos (`A2`/`A3`); documentar com transparência o comportamento unidirecional observado na `Cap03-02`; redimensionar Tabelas 3.2–3.4, figura TikZ e caminhos `\texttt` para eliminar *overfull* (`A4`); adicionar justificação Docker vs GNS3 (`B1`), mapeamento das perguntas (`B2`), explicação `ROUTE-REFRESH` (`B3`), `~193 s` e limitação `N=1` (`B4`), filtros Wireshark (`B5`), legendas por cima das tabelas (`C1`) e ressalva no processo de decisão BGP (`C4`).
