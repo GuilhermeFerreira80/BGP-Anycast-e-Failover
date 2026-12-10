@@ -31,7 +31,8 @@ docker exec client-b curl -s http://192.168.100.1/
 ```
 
 ## Estrutura da Pasta
-- `docker-compose.yml` — Topologia completa da Fase 1 em contentores
+- `docker-compose.yml` — Topologia isolada da Fase 1/2 (com `stub-edge-a` e `stub-edge-b`)
+- `docker-compose.integrado.yml` — Topologia integrada da Fase 3 (`I3-1`, sem *stubs*, com redes fixas `grp04-zona-a` e `grp04-zona-b` prontas para `edge/` e `app/`)
 - `configs/frr/` — Ficheiros `daemons` e `frr.conf` para os 5 routers FRR
 - `stub/` — Servidor HTTP mínimo (`172.16.x.10:80` + VIP `192.168.100.1/32` na `lo`)
 - `client/` — Contentores `client-a` e `client-b` com `curl`, `ping`, `mtr`, `iperf3`, `tcpdump`

@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -74,9 +75,20 @@ def set_bgp_timers(keepalive: int, hold: int, enable_bfd: bool) -> None:
     wait_zone("zona A", timeout_s=20.0)
 
 
-def measure_failover(variant: str, inject_fn, restore_fn, max_wait: float = 30.0) -> dict:
-    # Garante zona A ativa antes de iniciar
+def wait_bfd_up(timeout_s: float = 15.0) -> None:
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < timeout_s:
+        out = vtysh("frr-isp-a", "show bfd peers brief")
+        if "up" in out.lower():
+            return
+        time.sleep(0.25)
+
+
+def measure_failover(variant: str, inject_fn, restore_fn, max_wait: float = 30.0, require_bfd: bool = False) -> dict:
+    # Garante zona A ativa (e BFD Up quando aplicavel) antes de iniciar
     assert wait_zone("zona A", timeout_s=25.0) >= 0, f"Zona A nao ativa antes de {variant}"
+    if require_bfd:
+        wait_bfd_up(timeout_s=15.0)
 
     # Arranca ping continuo a 10 pkt/s no client-a
     ping_proc = subprocess.Popen(
@@ -87,7 +99,7 @@ def measure_failover(variant: str, inject_fn, restore_fn, max_wait: float = 30.0
     )
     time.sleep(1.0)
 
-    t_inject = time.monotonic()
+    ts_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     inject_fn()
 
     # Espera ate o BGP retirar a rota de frr-edge-a e o VIP responder zona B
@@ -108,11 +120,14 @@ def measure_failover(variant: str, inject_fn, restore_fn, max_wait: float = 30.0
         expected_total = seqs[-1] - seqs[0] + 1
         lost = max(0, expected_total - len(seqs))
 
-    # Restaura estado normal
+    # Restaura estado normal e espera reconvergencia completa (e BFD Up se aplicavel)
     restore_fn()
     rec_s = wait_zone("zona A", timeout_s=30.0)
+    if require_bfd:
+        wait_bfd_up(timeout_s=15.0)
 
     return {
+        "timestamp_utc": ts_utc,
         "variant": variant,
         "convergencia_s": round(conv_s, 2),
         "pacotes_perdidos": lost,
@@ -125,19 +140,20 @@ def main() -> None:
     if RAW_PCAP.exists():
         RAW_PCAP.unlink()
 
-    dev_isp_a = get_iface_by_ip("frr-isp-a", r"10\.1\.1\.1")
-    dev_edge_a = get_iface_by_ip("frr-edge-a", r"10\.1\.1\.2")
-    print(f"Interfaces link ISP-A <-> Edge-A: frr-isp-a={dev_isp_a}, frr-edge-a={dev_edge_a}")
-
     results = []
 
     def silent_inject():
-        run(["docker", "exec", "frr-isp-a", "tc", "qdisc", "replace", "dev", dev_isp_a, "root", "netem", "loss", "100%"])
-        run(["docker", "exec", "frr-edge-a", "tc", "qdisc", "replace", "dev", dev_edge_a, "root", "netem", "loss", "100%"])
+        # Resolve dinamicamente as interfaces por IP (docker stop/start pode trocar eth0/eth1)
+        dev_isp = get_iface_by_ip("frr-isp-a", r"10\.1\.1\.1")
+        dev_edge = get_iface_by_ip("frr-edge-a", r"10\.1\.1\.2")
+        run(["docker", "exec", "frr-isp-a", "tc", "qdisc", "replace", "dev", dev_isp, "root", "netem", "loss", "100%"])
+        run(["docker", "exec", "frr-edge-a", "tc", "qdisc", "replace", "dev", dev_edge, "root", "netem", "loss", "100%"])
 
     def silent_restore():
-        run(["docker", "exec", "frr-isp-a", "tc", "qdisc", "del", "dev", dev_isp_a, "root"], check=False)
-        run(["docker", "exec", "frr-edge-a", "tc", "qdisc", "del", "dev", dev_edge_a, "root"], check=False)
+        dev_isp = get_iface_by_ip("frr-isp-a", r"10\.1\.1\.1")
+        dev_edge = get_iface_by_ip("frr-edge-a", r"10\.1\.1\.2")
+        run(["docker", "exec", "frr-isp-a", "tc", "qdisc", "del", "dev", dev_isp, "root"], check=False)
+        run(["docker", "exec", "frr-edge-a", "tc", "qdisc", "del", "dev", dev_edge, "root"], check=False)
         time.sleep(3.0)
 
     def withdraw_inject():
@@ -203,10 +219,10 @@ def main() -> None:
     time.sleep(1.5)
     try:
         for n in range(1, 4):
-            r = measure_failover("falha_silenciosa_bfd", silent_inject, silent_restore, max_wait=15.0)
+            r = measure_failover("falha_silenciosa_bfd", silent_inject, silent_restore, max_wait=15.0, require_bfd=True)
             r.update({"rep": n, "config": "bfd_300ms_x3"})
             results.append(r)
-            print(f"[falha_silenciosa_bfd #{n}] conv={r['convergencia_s']}s lost={r['pacotes_perdidos']}")
+            print(f"[falha_silenciosa_bfd #{n}] ts={r['timestamp_utc']} conv={r['convergencia_s']}s lost={r['pacotes_perdidos']}")
             if n == 1:
                 # Para a captura logo apos a rep #1 (BFD + UPDATE + ICMP) para ficar compacta
                 subprocess.run(["docker", "stop", "-t", "2", cap_name], capture_output=True)

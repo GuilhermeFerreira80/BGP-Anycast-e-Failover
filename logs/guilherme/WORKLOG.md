@@ -5,6 +5,27 @@
 
 ---
 
+### 2026-12-10 00:18 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** F4-4 (Revisão cruzada do Capítulo 4 — Rodrigo)
+- **Objetivo:** Rever `relatorio/Capitulos/capitulo4.tex` (`07b506c`), cruzar todos os valores com `logs/rodrigo/MEDICOES.csv`, validar `Cap04-01..03.pcapng` com `tshark` e verificar as regras do docente.
+- **Ficheiros alterados:** `logs/guilherme/REVISAO_CAP4.md`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Cap. 4 sem `\textbf`/`\text{`, 9/9 citações válidas em `edge.bib`, todas as contagens de `Cap04-01..03` confirmadas com `tshark`. Assinalados 3 pontos construtivos (`A1`: acrescentar `tempo_recuperacao_ms` nas 3 linhas da Exp. 4.2 em `MEDICOES.csv`; `A2`: verificar largura das Tabelas 4.2/4.3 no PDF; `A3`: filtros Wireshark explícitos).
+- **Próximo passo:** Enviar `logs/guilherme/REVISAO_CAP4.md` ao Rodrigo e aguardar o `I3-3` do Gonçalo para avançar para a integração completa (`I3-4`).
+
+### 2026-12-09 23:55 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** F4-4 (incorporação da revisão cruzada do Gonçalo ao Capítulo 3 — `REVISAO_CAP3.md`)
+- **Objetivo:** Corrigir todos os pontos da revisão do Gonçalo (`A1`, `A2`, `A4`, `B1`–`B5`, `C1`, `C4`): explicar `1 s + t_sondagem` na Exp. 3.4 (`A1`); corrigir `scripts/rede/exp32_failover_bfd.py` para resolver interfaces dinamicamente após `docker stop/start`, esperar `BFD Up` e gravar timestamps UTC exatos (`A2`/`A3`); documentar com transparência o comportamento unidirecional observado na `Cap03-02`; redimensionar Tabelas 3.2–3.4, figura TikZ e caminhos `\texttt` para eliminar *overfull* (`A4`); adicionar justificação Docker vs GNS3 (`B1`), mapeamento das perguntas (`B2`), explicação `ROUTE-REFRESH` (`B3`), `~193 s` e limitação `N=1` (`B4`), filtros Wireshark (`B5`), legendas por cima das tabelas (`C1`) e ressalva no processo de decisão BGP (`C4`).
+- **Ficheiros alterados:** `relatorio/Capitulos/capitulo3.tex`, `scripts/rede/exp32_failover_bfd.py`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Validado: `0` ocorrências de `\textbf`/`\bfseries`, `0` ocorrências de `\text{` (compatível sem `amsmath`), sintaxe Python de `exp32_failover_bfd.py` validada com `py_compile`.
+- **Próximo passo:** Opcionalmente re-executar `exp32_failover_bfd.py` quando o Docker Desktop estiver aberto para substituir `Cap03-02` e as horas no CSV por um ensaio bidirecional com timestamps exatos (`A2`/`A3`), ou avançar diretamente para `I3-4` assim que Rodrigo e Gonçalo terminem `I3-2`/`I3-3`.
+
+### 2026-12-09 23:45 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** I3-1 (Preparação da Camada 1 para o ambiente integrado — Fase 3)
+- **Objetivo:** Criar `gns3/docker-compose.integrado.yml` (sem `stub-edge-a/b`, com redes nomeadas `grp04-zona-a` em `172.16.1.0/24` e `grp04-zona-b` em `172.16.2.0/24` prontas a receber `edge/` e `app/`) e `scripts/rede/integracao_rede.sh` (`up`, `down`, `bfd-on`, `bfd-off`, `status`).
+- **Ficheiros alterados:** `gns3/docker-compose.integrado.yml`, `gns3/README.md`, `scripts/rede/integracao_rede.sh`, `scripts/rede/README.md`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Sintaxe validada com `docker compose -f gns3/docker-compose.integrado.yml config --quiet` (exit 0) e `bash -n scripts/rede/integracao_rede.sh` (exit 0). Arranque ao vivo pendente de abrir o Docker Desktop quando formos correr a integração completa com `I3-2` e `I3-3`.
+- **Próximo passo:** Aguardar commits de `I3-2` (Rodrigo) e `I3-3` (Gonçalo), abrir Docker Desktop e executar a Exp. 6.1 ponta a ponta (`I3-4`).
+
 ### 2026-12-07 20:56 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** GF2-5 (Capítulo 3 completo — Fase 2 concluída!)
 - **Objetivo:** Redigir o Capítulo 3 completo (`relatorio/Capitulos/capitulo3.tex`): contextualização histórica/tecnológica, descrição aprofundada (BGP-4, Anycast, BFD, `tc netem` e detalhe real de AD/`import-check` no FRR), guião laboratorial com diagrama TikZ da topologia multi-router e tabela de endereçamento, e secção de resultados/discussão baseada integralmente em `logs/guilherme/MEDICOES.csv` e nas 4 capturas `\captura{03}{01..04}`.
