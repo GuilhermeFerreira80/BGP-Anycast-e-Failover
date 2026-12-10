@@ -5,6 +5,16 @@
 
 ---
 
+### 2026-12-10 11:20 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** I3-5, F4-1, F4-4 + aplicação de `REVISAO_CAP4.md` (A1–A3)
+- **Objetivo:** Fechar a parte do Rodrigo nas Fases 3 e 4: (i) aplicar os pontos A1–A3 da revisão do Guilherme (`tempo_recuperacao_ms` em `MEDICOES.csv`, compactação das Tabelas 4.2/4.3 + `\allowbreak` e filtros Wireshark em `capitulo4.tex`); (ii) redigir a secção Rodrigo em `capitulo6.tex` (`I3-5`) com análise ao pacote de `Cap06-02.pcapng` e resultados de `logs/integracao/MEDICOES.csv`; (iii) atualizar o Cap. 1 (`relatorio/Inicio/abstract.tex`, enquadramento Global CDN + tabela consolidada "Utilização de IA" dos 3 elementos) e o Cap. 2 (`relatorio/Capitulos/capitulo2.tex`, proposta alinhada a 3 camadas + Docker Compose, sem `\textbf` nem `\preencher`); (iv) fazer a revisão cruzada do Cap. 5 do Gonçalo em `logs/rodrigo/REVISAO_CAP5.md` (`F4-4`).
+- **Ficheiros alterados:** `logs/rodrigo/MEDICOES.csv`, `logs/rodrigo/REVISAO_CAP5.md` (novo), `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`, `relatorio/Capitulos/capitulo4.tex`, `relatorio/Capitulos/capitulo6.tex` (apenas secção Rodrigo), `relatorio/Inicio/abstract.tex`, `relatorio/Capitulos/capitulo2.tex`.
+- **Validação / Resultado:**
+  - Inspeção `tshark` de `Cap06-02.pcapng` (`51,9 KB`, `348` tramas, `70` HTTP) validou remoção de `SERVERID=app-a2` por `indirect` na trama 38, reemissão de `SERVERID=app-b1` na trama 250 (`t=10,59 s`, `app;dur=9,10 ms`) e afinidade mantida em `app-b1` nas tramas 258 e 282.
+  - Auditoria automática LaTeX **PASS 100%** nos 4 ficheiros alterados (`abstract.tex`, `capitulo2.tex`, `capitulo4.tex`, `capitulo6.tex`): `0` `\textbf`/`\bfseries`/`\bf`, `0` macros `amsmath`, `0` `PREENCHER`/TODO, todas as citações, referências `\ref` e capturas `\captura` válidas, todas as 11 legendas por cima das tabelas e `0` não-ASCII em `lstlisting`.
+  - Revisão cruzada do Cap. 5 (`REVISAO_CAP5.md`) validou medianas contra `logs/goncalo/MEDICOES.csv` e contagens de `Cap05-01..03.pcapng` sem editar `capitulo5.tex`.
+- **Próximo passo:** Abrir Pull Request `rodrigo` → `main` para integrar `I3-5`, `F4-1`, `F4-4` e os polimentos do Cap. 4 com o `I3-5`/`F4-2` do Gonçalo e o `F4-3` (Anexos + compilação Overleaf final) do Guilherme.
+
 ### 2026-12-09 23:58 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** I3-2 + RA2-4 (alinhamento de redes com `I3-1` e correção LaTeX)
 - **Objetivo:** Alinhar `edge/docker-compose.integrado.yml` (`name: grp04-edge`) com as redes externas fixas criadas pelo Guilherme em `I3-1` (`grp04-zona-a` e `grp04-zona-b`, evitando erro `Pool overlaps`), corrigir `\text{RTT}` → `\mathrm{RTT}` na linha 331 de `relatorio/Capitulos/capitulo4.tex` (sinalizado pelo Gonçalo) e corrigir três ocorrências de `(~...)` para `($\approx ...$)`.

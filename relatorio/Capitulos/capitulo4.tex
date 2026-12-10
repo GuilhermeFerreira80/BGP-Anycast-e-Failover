@@ -74,7 +74,7 @@ Com base nesta análise, selecionou-se o HAProxy 3.0 LTS (imagem oficial \texttt
 
 \subsection{Arquitetura da Camada 2 e Contrato de Interfaces}
 
-A Camada 2 foi desenvolvida e validada de forma independente em Docker, na pasta \texttt{edge/}, respeitando integralmente o endereçamento da Zona~A (\texttt{172.16.1.0/24}) definido em \texttt{docs/CONTRATO\_INTERFACES.md}. Para isolar o desenvolvimento sem depender da Camada 3, implementaram-se dois \textit{stubs} aplicacionais em Python (\texttt{edge/stub/app.py}, imagem \texttt{python:3.12-alpine}, sem dependências externas) nos endereços exatos dos futuros nós aplicacionais. A Figura~\ref{fig:edge:arquitetura} ilustra o fluxo de pedidos dentro da zona.
+A Camada 2 foi desenvolvida e validada de forma independente em Docker, na pasta \texttt{edge/}, respeitando integralmente o endereçamento da Zona~A (\texttt{172.16.1.0/24}) definido em \texttt{docs/\allowbreak CONTRATO\_\allowbreak INTERFACES.md}. Para isolar o desenvolvimento sem depender da Camada 3, implementaram-se dois \textit{stubs} aplicacionais em Python (\texttt{edge/\allowbreak stub/\allowbreak app.py}, imagem \texttt{python:3.12-alpine}, sem dependências externas) nos endereços exatos dos futuros nós aplicacionais. A Figura~\ref{fig:edge:arquitetura} ilustra o fluxo de pedidos dentro da zona.
 
 \begin{figure}[H]
 \centering
@@ -104,7 +104,7 @@ A Camada 2 foi desenvolvida e validada de forma independente em Docker, na pasta
 \caption{Arquitetura isolada da Camada 2 (Zona~A, sub-rede \texttt{172.16.1.0/24}) usada na Fase 1 e nas Experiências 4.1 e 4.2}\label{fig:edge:arquitetura}
 \end{figure}
 
-A Tabela~\ref{tab:edge:enderecos} sintetiza o mapeamento de endereços, portas e responsabilidades do ambiente Docker (\texttt{edge/docker-compose.yml}). Na Fase 3 (integração), o mesmo ficheiro \texttt{edge/haproxy/haproxy.cfg} é reutilizado sem alterações na Zona~B (\texttt{edge-b}, \texttt{172.16.2.10}), variando apenas as variáveis de ambiente \texttt{EDGE\_NODE}, \texttt{APP1\_HOST}, \texttt{APP2\_HOST}, \texttt{APP1\_NAME} e \texttt{APP2\_NAME}.
+A Tabela~\ref{tab:edge:enderecos} sintetiza o mapeamento de endereços, portas e responsabilidades do ambiente Docker (\texttt{edge/\allowbreak docker-compose.yml}). Na Fase 3 (integração), o mesmo ficheiro \texttt{edge/\allowbreak haproxy/\allowbreak haproxy.cfg} é reutilizado sem alterações na Zona~B (\texttt{edge-b}, \texttt{172.16.2.10}), variando apenas as variáveis de ambiente \texttt{EDGE\_NODE}, \texttt{APP1\_HOST}, \texttt{APP2\_HOST}, \texttt{APP1\_NAME} e \texttt{APP2\_NAME}.
 
 \begin{table}[H]
 \centering
@@ -123,7 +123,7 @@ Contentor & IP na LAN & Porta interna (host) & Função e conformidade com o con
 
 \subsection{Configuração Crítica do HAProxy}
 
-O ficheiro \texttt{edge/haproxy/haproxy.cfg} estrutura o processamento em três secções principais: uma cache partilhada em RAM (\texttt{cache static\_cache} com 64~MB, limite de 10~MB por objeto, validade máxima de 3600~s e \texttt{process-vary on}), o \textit{frontend} HTTP na porta \texttt{80} e dois \textit{backends} especializados (\texttt{bk\_static} e \texttt{bk\_app}). A Listagem~\ref{lst:edge:haproxy} apresenta os excertos essenciais desta configuração.
+O ficheiro \texttt{edge/\allowbreak haproxy/\allowbreak haproxy.cfg} estrutura o processamento em três secções principais: uma cache partilhada em RAM (\texttt{cache static\_cache} com 64~MB, limite de 10~MB por objeto, validade máxima de 3600~s e \texttt{process-vary on}), o \textit{frontend} HTTP na porta \texttt{80} e dois \textit{backends} especializados (\texttt{bk\_static} e \texttt{bk\_app}). A Listagem~\ref{lst:edge:haproxy} apresenta os excertos essenciais desta configuração.
 
 \begin{lstlisting}[caption={Excerto da configuração do HAProxy 3.0 LTS em \texttt{edge/haproxy/haproxy.cfg}},label={lst:edge:haproxy}]
 frontend fe_http
@@ -199,13 +199,19 @@ python scripts/edge/exp42_stickiness_failover.py --requests 20 --repetitions 3 \
   --captura DD-2627-Proj-Grp04-Cap04-02.pcapng
 \end{lstlisting}
 
-As capturas de pacotes em Windows com Docker Desktop foram recolhidas com \texttt{tshark} 4.6.7 sobre a interface \textit{Npcap Loopback} (interface 16), filtrando \texttt{tcp port 8080 or tcp port 8001 or tcp port 8002}. Todos os resultados foram gravados automaticamente no formato estruturado de \texttt{logs/rodrigo/MEDICOES.csv}.
+As capturas de pacotes em Windows com Docker Desktop foram recolhidas com \texttt{tshark} 4.6.7 sobre a interface \textit{Npcap Loopback} (interface 16), filtrando \texttt{tcp port 8080 or tcp port 8001 or tcp port 8002}. Todos os resultados foram gravados automaticamente no formato estruturado de \texttt{logs/\allowbreak rodrigo/\allowbreak MEDICOES.csv}. Para inspecionar cada captura no Wireshark recomendam-se os seguintes filtros de visualização:
+
+\begin{itemize}
+    \item \captura{04}{01} (Exp.~4.1): \texttt{http.response \&\& (tcp.port == 8080 || tcp.port == 8001 || tcp.port == 8002)} (ou \texttt{http.response.code == 200 \&\& http.response.line contains "HIT"} para isolar cabeçalhos \texttt{X-Cache-Status} e \texttt{Age});
+    \item \captura{04}{02} (Exp.~4.2): \texttt{http.response.code == 503 || http.set\_cookie} (emissão inicial de \texttt{SERVERID}, atualização após \textit{failover} e respostas \texttt{503} em \texttt{/health});
+    \item \captura{04}{03} (Exp.~4.3): \texttt{icmp || http} (tramas ICMP e pedidos/respostas HTTP entre Madrid e Varsóvia).
+\end{itemize}
 
 \section{Resultados e Discussão}\label{sec:edge:resultados}
 
 \subsection{Experiência 4.1: \textit{Cache} HIT versus MISS (Latência, Débito e Carga nos \textit{Backends})}
 
-A Experiência 4.1 avaliou o impacto da cache HTTP no proxy \textit{edge} para o ficheiro estático \texttt{/static/payload-100k.txt} (100~KiB exatos, \texttt{Cache-Control: public, max-age=3600}). Em cada uma das 5 repetições, o \textit{script} \texttt{exp41\_cache\_benchmark.py} executou 200 pedidos com concorrência 4 em modo \texttt{MISS} (usando parâmetros de consulta únicos para forçar obtenção da origem) e, após um pedido de aquecimento (\textit{warm-up}), 200 pedidos ao mesmo URL em modo \texttt{HIT}. Antes e depois de cada lote, os contadores \texttt{/\_stub/stats} de \texttt{app-a1} e \texttt{app-a2} foram reiniciados e consultados para contabilizar com exatidão a carga efetivamente recebida pelos \textit{backends}. Os resultados reais registados em \texttt{logs/rodrigo/MEDICOES.csv} constam na Tabela~\ref{tab:edge:exp41}.
+A Experiência 4.1 avaliou o impacto da cache HTTP no proxy \textit{edge} para o ficheiro estático \texttt{/static/\allowbreak payload-100k.txt} (100~KiB exatos, \texttt{Cache-Control: public, max-age=3600}). Em cada uma das 5 repetições, o \textit{script} \texttt{exp41\_\allowbreak cache\_\allowbreak benchmark.py} executou 200 pedidos com concorrência 4 em modo \texttt{MISS} (usando parâmetros de consulta únicos para forçar obtenção da origem) e, após um pedido de aquecimento (\textit{warm-up}), 200 pedidos ao mesmo URL em modo \texttt{HIT}. Antes e depois de cada lote, os contadores \texttt{/\_stub/stats} de \texttt{app-a1} e \texttt{app-a2} foram reiniciados e consultados para contabilizar com exatidão a carga efetivamente recebida pelos \textit{backends}. Os resultados reais registados em \texttt{logs/\allowbreak rodrigo/\allowbreak MEDICOES.csv} constam na Tabela~\ref{tab:edge:exp41}.
 
 \begin{table}[H]
 \centering
@@ -246,31 +252,32 @@ Os resultados permitem extrair três conclusões quantitativas claras:
 
 \subsection{Experiência 4.2: \textit{Session Stickiness}, \textit{Failover} de \textit{Backend} e \texttt{GET /health}}
 
-A Experiência 4.2 avaliou o comportamento da rota dinâmica \texttt{/api/whoami} (sem cache) em três fases consecutivas, repetidas 3 vezes pelo \textit{script} \texttt{exp42\_stickiness\_failover.py}: (i) 20 pedidos consecutivos de um cliente que preserva os \textit{cookies} \texttt{SERVERID} e \texttt{SESSIONID}; (ii) paragem abrupta do nó fixado (\texttt{docker stop app-a2}) seguida imediatamente de 20 pedidos com o mesmo conjunto de \textit{cookies}; e (iii) paragem também do segundo nó (\texttt{docker stop app-a1}) para medir o tempo de deteção até \texttt{GET /health} transitar para \texttt{503 Service Unavailable}, bem como o tempo de recuperação após reposição dos contentores. A Tabela~\ref{tab:edge:exp42} apresenta as medições reais obtidas.
+A Experiência 4.2 avaliou o comportamento da rota dinâmica \texttt{/api/whoami} (sem cache) em três fases consecutivas, repetidas 3 vezes pelo \textit{script} \texttt{exp42\_\allowbreak stickiness\_\allowbreak failover.py}: (i) 20 pedidos consecutivos de um cliente que preserva os \textit{cookies} \texttt{SERVERID} e \texttt{SESSIONID}; (ii) paragem abrupta do nó fixado (\texttt{docker stop app-a2}) seguida imediatamente de 20 pedidos com o mesmo conjunto de \textit{cookies}; e (iii) paragem também do segundo nó (\texttt{docker stop app-a1}) para medir o tempo de deteção até \texttt{GET /health} transitar para \texttt{503 Service Unavailable}, bem como o tempo de recuperação após reposição dos contentores. A Tabela~\ref{tab:edge:exp42} apresenta as medições reais obtidas.
 
 \begin{table}[H]
 \centering
 \footnotesize
+\setlength{\tabcolsep}{4pt}
 \caption{Resultados reais da Experiência 4.2 — \textit{Stickiness}, \textit{failover} de 1 nó e queda total (captura \captura{04}{02})}\label{tab:edge:exp42}
-\begin{tabular}{c l r r c p{4.2cm}}
+\begin{tabular}{c l r r c p{3.9cm}}
 \toprule
-Rep. & Fase / Variante & Média (ms) & Débito (req/s) & Nó servidor & Observação medida \\
+Rep. & Fase / Variante & Média (ms) & req/s & Nó & Observação medida \\
 \midrule
 1 & \textit{Stickiness} estável & 8,53 & 117,01 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
-1 & \textit{Failover} 1 \textit{backend} & 60,14 & 16,62 & \texttt{app-a1} & Parou \texttt{app-a2}; novo \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
-1 & Queda total (\texttt{/health}) & 4839,10 & --- & nenhum & \texttt{/health} $\rightarrow$ \texttt{503} em 4,84~s; recuperação em 2,35~s \\
+1 & \textit{Failover} 1 nó & 60,14 & 16,62 & \texttt{app-a1} & Parou \texttt{app-a2}; \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
+1 & Queda total (\texttt{/health}) & 4839,1 & --- & nenhum & \texttt{503} em 4,84~s; recup. em 2,35~s \\
 \addlinespace
 2 & \textit{Stickiness} estável & 8,01 & 124,55 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
-2 & \textit{Failover} 1 \textit{backend} & 59,22 & 16,88 & \texttt{app-a1} & Parou \texttt{app-a2}; novo \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
-2 & Queda total (\texttt{/health}) & 4364,00 & --- & nenhum & \texttt{/health} $\rightarrow$ \texttt{503} em 4,36~s; recuperação em 2,40~s \\
+2 & \textit{Failover} 1 nó & 59,22 & 16,88 & \texttt{app-a1} & Parou \texttt{app-a2}; \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
+2 & Queda total (\texttt{/health}) & 4364,0 & --- & nenhum & \texttt{503} em 4,36~s; recup. em 2,40~s \\
 \addlinespace
 3 & \textit{Stickiness} estável & 9,42 & 105,90 & \texttt{app-a2} & 20/20 (100\%) em \texttt{app-a2}; \texttt{SERVERID=app-a2} \\
-3 & \textit{Failover} 1 \textit{backend} & 57,98 & 17,24 & \texttt{app-a1} & Parou \texttt{app-a2}; novo \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
-3 & Queda total (\texttt{/health}) & 4541,20 & --- & nenhum & \texttt{/health} $\rightarrow$ \texttt{503} em 4,54~s; recuperação em 2,43~s \\
+3 & \textit{Failover} 1 nó & 57,98 & 17,24 & \texttt{app-a1} & Parou \texttt{app-a2}; \texttt{SERVERID=app-a1}; 0 erros (20/20) \\
+3 & Queda total (\texttt{/health}) & 4541,2 & --- & nenhum & \texttt{503} em 4,54~s; recup. em 2,43~s \\
 \midrule
-Média & \textit{Stickiness} estável & 8,65 ($\pm$ 0,72) & 115,82 & \texttt{app-a2} & 60/60 pedidos (100,0\%) consistentes \\
-Média & \textit{Failover} 1 \textit{backend} & 59,11 ($\pm$ 1,09) & 16,91 & \texttt{app-a1} & 0 erros em 60 pedidos; cookie atualizado \\
-Média & Queda total (\texttt{/health}) & 4581,43 ($\pm$ 240,09) & --- & nenhum & Deteção \texttt{503}: 4,58~s; recuperação: 2,39~s \\
+Méd. & \textit{Stickiness} estável & 8,65 ($\pm$0,72) & 115,82 & \texttt{app-a2} & 60/60 (100,0\%) consistentes \\
+Méd. & \textit{Failover} 1 nó & 59,11 ($\pm$1,09) & 16,91 & \texttt{app-a1} & 0 erros em 60; cookie atualizado \\
+Méd. & Queda total (\texttt{/health}) & 4581,4 ($\pm$240,1) & --- & nenhum & \texttt{503}: 4,58~s; recup.: 2,39~s \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -305,22 +312,23 @@ A partir de \texttt{vm-eu-es}, executaram-se 3 repetições de 30 pacotes ICMP (
 \begin{table}[H]
 \centering
 \footnotesize
+\setlength{\tabcolsep}{4pt}
 \caption{Medições reais de RTT entre Azure \texttt{spaincentral} (Madrid) e \texttt{polandcentral} (Varsóvia) na Experiência 4.3 (captura \captura{04}{03})}\label{tab:edge:exp43}
 \begin{tabular}{c l r r r r}
 \toprule
-Rep. & Protocolo (amostra) & RTT / TCP (ms) & Mín / Máx (ms) & \textit{Jitter} / DP (ms) & \texttt{TTFB} / Total (ms) \\
+Rep. & Protocolo (amostra) & RTT / TCP (ms) & Mín / Máx (ms) & \textit{Jitter} / DP & \texttt{TTFB} / Total (ms) \\
 \midrule
 1 & ICMP \texttt{ping} ($n=30$) & 42,29 & 42,04 / 45,18 & 0,58 & --- \\
 2 & ICMP \texttt{ping} ($n=30$) & 42,33 & 42,05 / 44,74 & 0,55 & --- \\
 3 & ICMP \texttt{ping} ($n=30$) & 42,54 & 42,03 / 46,67 & 1,17 & --- \\
 \midrule
-Média & ICMP \texttt{ping} (90 pkts, 0\% perda) & 42,39 ($\pm$ 0,14) & 42,03 / 46,67 & 0,77 & --- \\
+Méd. & ICMP (90 pkts, 0\% perda) & 42,39 ($\pm$0,14) & 42,03 / 46,67 & 0,77 & --- \\
 \midrule
-1 & TCP/HTTP \texttt{curl} ($n=20$) & 41,50 & 38,83 / 45,08 & 1,87 & 83,23 / 83,27 \\
-2 & TCP/HTTP \texttt{curl} ($n=20$) & 42,29 & 39,03 / 44,97 & 2,13 & 84,62 / 84,66 \\
-3 & TCP/HTTP \texttt{curl} ($n=20$) & 42,19 & 39,03 / 46,91 & 2,22 & 84,18 / 84,21 \\
+1 & HTTP \texttt{curl} ($n=20$) & 41,50 & 38,83 / 45,08 & 1,87 & 83,23 / 83,27 \\
+2 & HTTP \texttt{curl} ($n=20$) & 42,29 & 39,03 / 44,97 & 2,13 & 84,62 / 84,66 \\
+3 & HTTP \texttt{curl} ($n=20$) & 42,19 & 39,03 / 46,91 & 2,22 & 84,18 / 84,21 \\
 \midrule
-Média & TCP/HTTP \texttt{curl} (60 pedidos) & 41,99 ($\pm$ 0,43) & 38,83 / 46,91 & 2,07 & 84,01 / 84,05 \\
+Méd. & HTTP (60 pedidos) & 41,99 ($\pm$0,43) & 38,83 / 46,91 & 2,07 & 84,01 / 84,05 \\
 \bottomrule
 \end{tabular}
 \end{table}
