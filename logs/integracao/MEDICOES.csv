@@ -1,1 +1,11 @@
 data_hora,autor,exp,variante,repeticao_n,camada_medida,tempo_interrupcao_s,pedidos_falhados,estado_preservado,zona_antes,zona_depois,ficheiro_captura,observacoes
+2026-12-10T10:40:21Z,Guilherme,6.1,failover_enlace_bfd_60ms,1,rede,8.69,9,True,A,B,DD-2627-Proj-Grp04-Cap06-01.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b1;sid=47c88f67
+2026-12-10T10:40:21Z,Rodrigo,6.1,failover_enlace_bfd_60ms,1,edge,8.69,9,True,A,B,DD-2627-Proj-Grp04-Cap06-02.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b1;sid=47c88f67
+2026-12-10T10:40:21Z,Goncalo,6.1,failover_enlace_bfd_60ms,1,app,8.69,9,True,A,B,DD-2627-Proj-Grp04-Cap06-03.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b1;sid=47c88f67
+2026-12-10T10:40:41Z,Guilherme,6.1,failover_enlace_bfd_60ms,2,rede,1.64,1,True,A,B,DD-2627-Proj-Grp04-Cap06-01.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b2;sid=f97b547b
+2026-12-10T10:40:41Z,Rodrigo,6.1,failover_enlace_bfd_60ms,2,edge,1.64,1,True,A,B,DD-2627-Proj-Grp04-Cap06-02.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b2;sid=f97b547b
+2026-12-10T10:40:41Z,Goncalo,6.1,failover_enlace_bfd_60ms,2,app,1.64,1,True,A,B,DD-2627-Proj-Grp04-Cap06-03.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b2;sid=f97b547b
+2026-12-10T10:40:50Z,Guilherme,6.1,failover_enlace_bfd_60ms,3,rede,1.64,1,True,A,B,DD-2627-Proj-Grp04-Cap06-01.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b1;sid=65b8022e
+2026-12-10T10:40:50Z,Rodrigo,6.1,failover_enlace_bfd_60ms,3,edge,1.64,1,True,A,B,DD-2627-Proj-Grp04-Cap06-02.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b1;sid=65b8022e
+2026-12-10T10:40:50Z,Goncalo,6.1,failover_enlace_bfd_60ms,3,app,1.64,1,True,A,B,DD-2627-Proj-Grp04-Cap06-03.pcapng,netem=60ms;bfd=300msx3;edge-a/app-a2->edge-b/app-b1;sid=65b8022e
+2026-12-10T10:40:59Z,Guilherme+Rodrigo+Goncalo,6.1,failover_app_healthcheck_60ms,1,integrado,11.41,14,True,A,B,DD-2627-Proj-Grp04-Cap06-01.pcapng,netem=60ms;stop=app-a1+app-a2;haproxy_health_503+healthcheck_bgp;edge-b/app-b2;sid=1b69bef5

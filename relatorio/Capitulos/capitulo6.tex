@@ -8,7 +8,30 @@
 % --- Secção comum: cenário da Exp. 6.1 (redigir em conjunto no fim) ---
 
 % === INÍCIO secção Guilherme (rede) ===
-% \section{Comportamento da Rede durante o \textit{Failover}}
+\section{Comportamento da Rede durante o \textit{Failover}}\label{sec:int:rede}
+
+No ambiente integrado (\texttt{gns3/\allowbreak docker-compose.integrado.yml}, \texttt{edge/\allowbreak docker-compose.integrado.yml} e \texttt{app/\allowbreak docker-compose.integrado.yml}), as três camadas operam em simultâneo sobre as duas LANs partilhadas \texttt{grp04-zona-a} (\texttt{172.16.1.0/24}) e \texttt{grp04-zona-b} (\texttt{172.16.2.0/24}), eliminando os \textit{stubs} HTTP e o router \texttt{wan} temporário das fases isoladas. Os cinco routers FRRouting~10.3.1 encaminham tanto o tráfego \textit{anycast} para \texttt{192.168.100.1} como o tráfego \textit{unicast} de replicação do CockroachDB entre zonas, atravessando o \texttt{frr-tier1} calibrado com \texttt{tc netem} a 60~ms de RTT (30~ms por sentido).
+
+A Experiência~6.1 (\texttt{scripts/\allowbreak rede/\allowbreak exp61\_\allowbreak integracao.py}) avaliou o \textit{failover} ponta a ponta a partir de \texttt{client-a} (\texttt{10.10.1.100}) após criação de um carrinho com dois artigos na Zona~A (\texttt{edge-a}/\texttt{app-a2}), comparando duas causas de falha: (i) falha silenciosa bidirecional do enlace \texttt{ISP-A <-> Edge-A} (\texttt{tc netem loss 100\%} nos dois extremos) com BFD ativo (300~ms $\times$ 3, $N=3$); e (ii) paragem total dos nós aplicacionais da Zona~A (\texttt{docker stop app-a1 app-a2}), acionando em cascata o \texttt{GET /health} $\rightarrow$ \texttt{503} do HAProxy e a retirada automática do prefixo por \texttt{healthcheck\_\allowbreak bgp.sh}. A Tabela~\ref{tab:int:exp61} sintetiza as medições reais gravadas em \texttt{logs/\allowbreak integracao/\allowbreak MEDICOES.csv}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\caption{Resultados da Experiência~6.1: \textit{failover} ponta a ponta com \texttt{tc netem} a 60~ms e preservação de estado (captura de rede \captura{06}{01}).}
+\label{tab:int:exp61}
+\begin{tabular}{p{3.9cm}ccccp{2.2cm}}
+\toprule
+Variante de falha & Rep. & Interrup. (s) & Falhados & Estado & Fluxo final \\
+\midrule
+Enlace silencioso + BFD & 1 & 8,69 & 9 & Preservado & \texttt{edge-b}/\texttt{app-b1} \\
+Enlace silencioso + BFD & 2 & 1,64 & 1 & Preservado & \texttt{edge-b}/\texttt{app-b2} \\
+Enlace silencioso + BFD & 3 & 1,64 & 1 & Preservado & \texttt{edge-b}/\texttt{app-b1} \\
+Paragem \texttt{app-a1/a2} + HC & 1 & 11,41 & 14 & Preservado & \texttt{edge-b}/\texttt{app-b2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Do ponto de vista da camada de rede, observam-se dois resultados complementares. Na falha silenciosa bidirecional do enlace com BFD, as repetições em regime estacionário (repetições 2 e 3) convergiram em 1,64~s com apenas 1 pedido HTTP falhado (valor coerente com o limiar BFD de ~0,9~s somado ao RTT de 60~ms e ao estabelecimento de nova ligação TCP com a Zona~B); na primeira repetição, a interrupção de 8,69~s refletiu o atraso adicional do arranque simultâneo das três capturas e da primeira consulta SQL após a comutação. A captura \captura{06}{01} (3,42~MB, 4438 tramas, contendo 47 pacotes BFD, 13 pacotes BGP e 26 mensagens HTTP) confirma a queda da sessão BFD na porta UDP \texttt{3784}, a retirada da rota \texttt{192.168.100.0/24} via AS~65101 e o reencaminhamento imediato de \texttt{client-a} através do \texttt{frr-tier1} para a Zona~B. Na falha aplicacional total (\texttt{docker stop app-a1 app-a2}), a interrupção medida de 11,41~s confirma a soma em cascata prevista nos Capítulos~\ref{cap:rede} e~\ref{cap:edge} (~4,6~s de deteção no HAProxy + ~4,7~s de sondagem e retirada BGP no \texttt{healthcheck\_\allowbreak bgp.sh} + margem de ciclo). Em todos os ensaios (4/4), o carrinho do utilizador foi integralmente preservado após o desvio geográfico.
 % === FIM secção Guilherme ===
 
 % === INÍCIO secção Rodrigo (edge) ===

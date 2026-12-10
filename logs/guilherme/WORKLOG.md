@@ -5,6 +5,18 @@
 
 ---
 
+### 2026-12-10 10:45 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** I3-4, I3-5 (Exp. 6.1 integrada concluída + Secção Guilherme do Capítulo 6)
+- **Objetivo:** Arrancar as 3 camadas integradas (`I3-1` + `I3-2` + `I3-3`), validar ponta a ponta (`test_integracao_edge.sh` 10 PASS | 0 FAIL), executar a Experiência 6.1 (`scripts/rede/exp61_integracao.py`) com `tc netem 60 ms`, gravar as 3 capturas simultâneas (`Cap06-01`, `Cap06-02`, `Cap06-03`), preencher `logs/integracao/MEDICOES.csv` e redigir a secção Guilherme em `relatorio/Capitulos/capitulo6.tex`.
+- **Ficheiros alterados:** `gns3/.gitattributes`, `gns3/configs/frr/daemons`, `gns3/configs/frr/*/frr.conf`, `gns3/{client,stub}/entrypoint.sh` (normalização LF), `scripts/rede/exp61_integracao.py`, `scripts/rede/README.md`, `capturas/DD-2627-Proj-Grp04-Cap06-01.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap06-02.pcapng`, `capturas/DD-2627-Proj-Grp04-Cap06-03.pcapng`, `logs/integracao/MEDICOES.csv`, `relatorio/Capitulos/capitulo6.tex`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:**
+  - **Integração 3 camadas:** 21 contentores operacionais; `test_integracao_edge.sh` **10 PASS | 0 FAIL**; `client-a` → `edge-a/app-a2` (Zona A), `client-b` → `edge-b/app-b2` (Zona B).
+  - **Exp. 6.1 — Falha silenciosa bidirecional + BFD (60 ms RTT, N=3):** interrupção `8,69 s` (9 falhados, rep #1), `1,64 s` (1 falhado, rep #2) e `1,64 s` (1 falhado, rep #3) — **estado do carrinho 100% preservado (3/3)** após comutação `A -> B`.
+  - **Exp. 6.1 — Paragem total `app-a1/app-a2` + HAProxy `503` + `healthcheck_bgp.sh`:** interrupção `11,41 s` (14 falhados) — **estado do carrinho 100% preservado**.
+  - **Capturas verificadas com `tshark`:** `Cap06-01` (3,42 MB: 47 BFD, 13 BGP, 26 HTTP), `Cap06-02` (51,9 KB: 70 HTTP, 348 TCP), `Cap06-03` (59,7 KB: 36 HTTP, 238 CockroachDB porta 26257).
+  - **Secção Guilherme de `capitulo6.tex`:** `0` `\textbf`/`\bfseries`/`\text{`.
+- **Próximo passo:** Sincronizar `main` com `Cap06-01..03`, `logs/integracao/MEDICOES.csv` e a secção do Guilherme para Rodrigo e Gonçalo preencherem as suas secções de `capitulo6.tex` (`I3-5`) e arrancarem a Fase 4 (`F4-1` a `F4-3`).
+
 ### 2026-12-10 00:18 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** F4-4 (Revisão cruzada do Capítulo 4 — Rodrigo)
 - **Objetivo:** Rever `relatorio/Capitulos/capitulo4.tex` (`07b506c`), cruzar todos os valores com `logs/rodrigo/MEDICOES.csv`, validar `Cap04-01..03.pcapng` com `tshark` e verificar as regras do docente.

@@ -17,3 +17,4 @@
   ./scripts/rede/integracao_rede.sh bfd-on
   ./scripts/rede/integracao_rede.sh status
   ```
+- **`exp61_integracao.py`** (`I3-4`): Executa a Experiência 6.1 ponta a ponta nas 3 camadas integradas (`tc netem 60 ms`, falha silenciosa bidirecional com BFD N=3 + falha aplicacional `app-a1/a2` com `healthcheck_bgp.sh`), grava `Cap06-01.pcapng`, `Cap06-02.pcapng`, `Cap06-03.pcapng` e preenche `logs/integracao/MEDICOES.csv`.
