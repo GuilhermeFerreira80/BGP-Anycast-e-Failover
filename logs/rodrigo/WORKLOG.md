@@ -5,6 +5,20 @@
 
 ---
 
+### 2026-12-09 23:58 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** I3-2 + RA2-4 (alinhamento de redes com `I3-1` e correção LaTeX)
+- **Objetivo:** Alinhar `edge/docker-compose.integrado.yml` (`name: grp04-edge`) com as redes externas fixas criadas pelo Guilherme em `I3-1` (`grp04-zona-a` e `grp04-zona-b`, evitando erro `Pool overlaps`), corrigir `\text{RTT}` → `\mathrm{RTT}` na linha 331 de `relatorio/Capitulos/capitulo4.tex` (sinalizado pelo Gonçalo) e corrigir três ocorrências de `(~...)` para `($\approx ...$)`.
+- **Ficheiros alterados:** `edge/docker-compose.integrado.yml`, `edge/README.md`, `relatorio/Capitulos/capitulo4.tex`, `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:** `docker compose -f edge/docker-compose.integrado.yml config` válido; `0` macros `amsmath` e `0` `\textbf` em `capitulo4.tex`.
+- **Próximo passo:** Merge de `I3-1` e `I3-2` na `main`, aguardar `I3-3` do Gonçalo ligado a `grp04-zona-a`/`grp04-zona-b` e executar a Exp. 6.1 (`I3-4`).
+
+### 2026-12-09 23:45 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** I3-2 (Fase 3 — Preparação da Camada 2 para Integração)
+- **Objetivo:** Preparar o arranque integrado de `edge-a` (`172.16.1.10`) e `edge-b` (`172.16.2.10`) com `haproxy:3.0-alpine` e `edge/haproxy/haproxy.cfg` (sem *stubs*), configurando `cap_add: [NET_ADMIN]`, VIP *anycast* `192.168.100.1/32` na `lo`, rota por omissão via `172.16.1.1` / `172.16.2.1`, apontando para os nós `app-a1/a2` e `app-b1/b2` reais e evitando colisão com a porta `8080` da UI do CockroachDB (`db-b1`).
+- **Ficheiros alterados:** `edge/haproxy/Dockerfile`, `edge/haproxy/entrypoint.sh`, `edge/haproxy/haproxy.cfg` (`timeout check 3s`), `edge/docker-compose.integrado.yml`, `edge/README.md`, `scripts/edge/test_integracao_edge.sh`, `scripts/edge/README.md`, `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:** Construção e arranque de `edge/docker-compose.integrado.yml` validados ao vivo em Docker Desktop: imagem `grp04-edge:latest` compilada sem erros; confirmados em `edge-a` e `edge-b` o VIP `192.168.100.1/32` em `lo`, as rotas `default via 172.16.1.1` e `default via 172.16.2.1`, respostas `GET http://192.168.100.1/health` com `503` e `X-Edge-Node: edge-a|edge-b` (sem *backends* ativos) e painéis de estatísticas `200 OK` em `127.0.0.1:8404/stats` e `8405/stats`.
+- **Próximo passo:** Abrir Pull Request `rodrigo` → `main` com `I3-2`, integrar com `I3-1` (Guilherme) e `I3-3` (Gonçalo) e executar em conjunto a **Exp. 6.1 (`I3-4`)** com captura `Cap06-02.pcapng` e redação da secção Rodrigo em `capitulo6.tex` (`I3-5`).
+
 ### 2026-12-09 22:45 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** RA2-4 (Capítulo 4 completo + bibliografia — Fase 2 concluída!)
 - **Objetivo:** Redigir o Capítulo 4 completo (`relatorio/Capitulos/capitulo4.tex`) e preencher as referências bibliográficas em `relatorio/bib/edge.bib` com chaves `edge:*`, cobrindo contextualização histórica das CDNs, teoria HTTP/RFC 9111/RFC 6265, comparação técnica NGINX OSS vs HAProxy 3.0 LTS vs ATS, guião laboratorial com diagrama TikZ e listagens, análise das 25 medições reais das Experiências 4.1, 4.2 e 4.3 (`\captura{04}{01..03}`) e ligação dos resultados IaaS Azure (`42,39 ms`) aos perfis `tc netem` dos Capítulos 3 e 5.
