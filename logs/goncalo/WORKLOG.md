@@ -6,6 +6,28 @@
 ---
 
 ### 2026-12-10 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa (ID do plano):** I3-5 (Cap. 6, secção Gonçalo) e F4-2 (Resumo, Abstract e Conclusão)
+- **Sincronização:** `git fetch origin` + `git merge origin/main` (`bf1c5fd`, Exp. 6.1 do Guilherme).
+- **Ficheiros alterados:**
+  - `relatorio/Capitulos/capitulo6.tex`: só o bloco `INÍCIO/FIM secção Gonçalo` (`\section{Preservação do Estado da Aplicação}`, tabelas `tab:int:cap0603` e `tab:int:diag`);
+  - `relatorio/Inicio/resumo.tex`: Resumo (PT) + Abstract (EN), palavras-chave sem negrito; a entrada do Abstract no índice foi feita com `ddcontentsline` no próprio `resumo.tex`, para não mexer no `main.tex` (partilhado);
+  - `relatorio/Capitulos/conclusao.tex`: síntese quantitativa dos Cap. 3–6, reflexão crítica, limitações e trabalho futuro;
+  - `logs/goncalo/MEDICOES.csv`: 4 linhas `6.1-diag` (ensaio de diagnóstico do leaseholder).
+- **Análise da captura `Cap06-03` (tshark, `-d tcp.port==26257,pgsql`):**
+  - a resposta 200 de `app-b1` contém o carrinho escrito na Zona A (`router-frr` ×1, `switch-l3` ×2), com o mesmo `SESSIONID`; o `app-b1` só falou com o `db-b1`;
+  - na rep. 1 (8,69 s, 9 pedidos falhados), o primeiro `SELECT` no `db-b1` ficou sem resposta ~6,5 s, enquanto `SELECT 1` em ligações novas respondia em ~1 ms; três erros `statement timeout` chegaram juntos aos 8,872 s e o 4.º `SELECT` devolveu 2 linhas aos 9,042 s. A rede já tinha convergido ~1,9 s após a falha.
+- **Ensaio de diagnóstico (neste PC, stack integrado, BFD ligado, `netem` 60):**
+  - leaseholder do carrinho em B: 2,16 s / 1 falhado e 2,12 s / 1 falhado;
+  - leaseholder forçado em A (`db-a1`): 7,08 s / 6 falhados e 6,83 s / 6 falhados;
+  - conclusão: os 8,69 s da rep. 1 vêm do leaseholder do carrinho estar no `db-a1` isolado (espera pela transferência do lease), não do arranque das capturas. O `lease_preferences` foi reposto em `zona-b` no fim.
+- **Validação:** compilado em TeX Live (Docker), 0 erros, 0 citações indefinidas; sem overfull na minha secção; 0 `\textbf`, 0 `\bfseries`, 0 `\text{` no `capitulo6.tex` e no `conclusao.tex`. No `resumo.tex` ficaram só os títulos do modelo (`{\Large \textbf{\scshape{Resumo}}}` e o mesmo para Abstract).
+- **Notas para os colegas:**
+  1. Guilherme: a secção dele no Cap. 6 atribui os 8,69 s da rep. 1 ao arranque simultâneo das capturas e da primeira consulta SQL. A captura e o ensaio de diagnóstico mostram que a causa é o leaseholder na Zona A; sugiro rever essa frase (não a alterei).
+  2. O overfull de 33,8 pt atribuído a `conclusao.tex` (linhas 34–38) vem do URL Cloudflare da bibliografia, não do texto.
+- **Estado deixado:** stack integrado a correr, BFD ligado, `netem` 60 no `frr-tier1`, lease em B.
+- **Próximo passo:** PR `goncalo` → `main` e revisão dos colegas.
+
+### 2026-12-10 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** I3-3: Camada 3 no ambiente integrado (Fase 3)
 - **Objetivo:** pôr a app e as bases de dados nas LANs das zonas da Camada 1, sem o contentor `wan`, com a replicação e as respostas aos clientes a passarem pelos routers FRR e pelo `netem` do `frr-tier1`; manter o `cockroach init` e o lease em B; `/health` 200 e visto pelos `edge-*`.
 - **Ficheiros alterados:**

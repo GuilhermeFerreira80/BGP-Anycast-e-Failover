@@ -1,9 +1,78 @@
 
-% Conclusão
+% Conclusão (F4-2 — Gonçalo Fresco)
+% Todos os valores vêm dos Capítulos 3 a 6 (logs/*/MEDICOES.csv e logs/integracao/MEDICOES.csv).
 %--------------------------------------
 \chapter{Conclusão}\label{cap:conclusao}
 
-% [A preencher no final do projeto]
-% Síntese dos resultados obtidos, reflexão crítica sobre o trabalho realizado,
-% dificuldades encontradas e possíveis trabalhos futuros.
+O projeto tinha como objetivo perceber, e medir, como se mantém um serviço \textit{web} com estado disponível e rápido quando está replicado em dois locais e um deles falha. A resposta obtida é que a disponibilidade de ponta a ponta não é uma propriedade de nenhuma camada isolada. Resulta da soma dos tempos de deteção de cada camada e, sobretudo, de decisões de colocação que não são visíveis enquanto tudo funciona. As três camadas foram estudadas primeiro de forma independente, com um contrato de interfaces comum, e depois integradas num único laboratório, o que permitiu atribuir cada parcela da interrupção à camada responsável.
 
+\section{Síntese dos Resultados}
+
+\subsection{Camada de rede}
+
+O BGP \textit{anycast} cumpriu a função de enviar cada cliente para a sua zona e de o desviar para a outra quando a primeira deixa de anunciar o prefixo (Capítulo~\ref{cap:rede}). O fator determinante é a forma como a falha é detetada:
+
+\begin{itemize}
+    \item quando há sinalização (retirada do anúncio ou fecho da sessão TCP), a convergência foi de 0,14~s, sem perda de pacotes;
+    \item numa falha de enlace sem sinalização, os \textit{timers} por omissão levaram a cerca de 193~s de interrupção (1933 pacotes perdidos), os \textit{timers} reduzidos (3/9~s) a 11,17~s, e o BFD (300~ms $\times$ 3) a 0,99~s, com 9 pacotes perdidos.
+\end{itemize}
+
+Confirmou-se também que o BGP não otimiza a latência. Com 100~ms de atraso no caminho da Zona~A, o cliente continuou a ser servido por essa zona (100,484~ms) até ser aplicada uma política explícita (\textit{local-preference} ou \textit{AS-path prepending}), que reduziu o RTT para cerca de 0,2~ms. Para falhas da aplicação, invisíveis ao BGP, o \textit{health check} que retira o anúncio comutou o tráfego em 4,72~s, em média.
+
+\subsection{Camada \textit{edge}}
+
+O HAProxy mostrou o valor da cache para o conteúdo estático: nos acertos (HIT), o tempo de resposta médio desceu de 7,06~ms para 5,11~ms, o débito subiu de 550,90 para 762,34 pedidos/s e os servidores de aplicação deixaram de receber pedidos (Capítulo~\ref{cap:edge}). A \textit{session stickiness} manteve 100\% dos pedidos no mesmo nó e, quando esse nó caiu, os pedidos foram redistribuídos sem nenhum erro HTTP, com um aumento pontual da latência média (59,11~ms) causado pela espera de ligação ao nó desaparecido. Quando caem todos os nós de uma zona, o \texttt{GET /health} do \textit{edge} passa a \texttt{503} em 4,58~s, o sinal que liga esta camada ao \textit{health check} da rede. A medição real entre duas regiões Azure (42,39~ms de RTT entre Madrid e Varsóvia) mostrou que os níveis de atraso emulados no laboratório são realistas.
+
+\subsection{Camada de aplicação e estado}
+
+A camada de estado (Capítulo~\ref{cap:app}) tornou concretas as duas metades do modelo PACELC:
+
+\begin{itemize}
+    \item Sem falhas, o Redis com replicação assíncrona confirmou escritas em cerca de 2~ms, mas a outra zona só via a escrita cerca de meio RTT depois (30,264~ms a 60~ms de RTT). O CockroachDB tornou cada escrita imediatamente visível nas duas zonas, à custa de 0 a 5 RTT por escrita, conforme a zona de origem e a localização do \textit{leaseholder}.
+    \item Numa partição, o Redis manteve as duas zonas a aceitar escritas e, ao reconciliar, descartou entre 821 e 829 escritas já confirmadas ao cliente (97,9\% a 99,0\% das confirmadas na zona minoritária). O CockroachDB não perdeu nenhuma escrita e recusou escritas na zona sem maioria durante 32,3 a 32,5~s.
+\end{itemize}
+
+Para um carrinho de compras, perder escritas confirmadas é inaceitável, pelo que a integração usou o CockroachDB, com a maioria dos nós e o \textit{leaseholder} na Zona~B.
+
+\subsection{Integração}
+
+No ensaio integrado (Capítulo~\ref{cap:integracao}), com 60~ms de RTT entre zonas, o carrinho do utilizador foi preservado nas quatro falhas provocadas:
+
+\begin{itemize}
+    \item na falha silenciosa do enlace da Zona~A com BFD, a interrupção foi de 1,64~s (1 pedido falhado) nas repetições estáveis;
+    \item na paragem de todos os nós de aplicação da Zona~A, a interrupção foi de 11,41~s, explicada pela cadeia de deteção \textit{edge} $\rightarrow$ \textit{health check} $\rightarrow$ BGP;
+    \item a primeira repetição da falha de enlace teve uma interrupção de 8,69~s.
+\end{itemize}
+
+A análise da captura da camada de aplicação mostrou que, nesse ensaio, cerca de 6,5~s foram passados à espera da base de dados. O diagnóstico confirmou que isto acontece quando o \textit{leaseholder} do carrinho está na zona isolada (6,83 a 7,08~s, contra 2,12 a 2,16~s com o \textit{leaseholder} na zona com maioria). A disponibilidade sentida pelo utilizador depende, portanto, tanto da rede como da colocação dos dados.
+
+\section{Reflexão Crítica}
+
+O contrato de interfaces definido no início (endereços, portas, API e cabeçalhos) foi o que permitiu desenvolver as três camadas em paralelo e integrá-las apenas com ficheiros de arranque próprios do modo integrado, sem alterar a lógica de nenhuma. A integração revelou, no entanto, efeitos que nenhum dos ensaios isolados mostrava:
+
+\begin{itemize}
+    \item o impacto do \textit{leaseholder} no tempo de \textit{failover};
+    \item o \texttt{statement\_timeout} da aplicação, que não limitou a espera enquanto a base de dados aguardava a transferência da concessão;
+    \item diferenças de ambiente, como fins de linha CRLF que impediam o arranque dos routers num dos computadores.
+\end{itemize}
+
+Também os ensaios isolados tiveram de ser revistos. A revisão cruzada mostrou que uma das falhas silenciosas da camada de rede tinha sido, afinal, unidirecional. Numa das experiências de estado, algumas corridas foram invalidadas por bloqueios do Docker Desktop: foram marcadas e repetidas, sem apagar os dados. Ter guardado capturas e dados brutos de todas as experiências foi o que permitiu detetar e explicar estes casos.
+
+O trabalho tem limitações que importa assumir:
+
+\begin{itemize}
+    \item todas as zonas correm no mesmo computador, pelo que não há falhas independentes de \textit{hardware}, e o atraso entre zonas é emulado, fixo e sem perdas;
+    \item vários ensaios têm poucas repetições (três, ou apenas uma no caso dos \textit{timers} BGP por omissão e da falha aplicacional do ensaio integrado), suficientes para mostrar comportamentos, mas não para estimar distribuições;
+    \item com apenas duas zonas, uma tem de ficar com a maioria da base de dados, pelo que a perda da Zona~B deixa o estado indisponível para escrita até ela regressar.
+\end{itemize}
+
+\section{Trabalho Futuro}
+
+\begin{itemize}
+    \item Acrescentar um terceiro local (uma terceira zona ou apenas um nó árbitro), para que a perda de qualquer zona deixe uma maioria viva.
+    \item Fixar também a localização das concessões dos intervalos de sistema do CockroachDB e acrescentar um limite de tempo ao nível do pedido HTTP na aplicação, para que o \textit{edge} receba \texttt{503} rapidamente em qualquer cenário.
+    \item Testar o Redis com \texttt{min-replicas-to-write} e \texttt{min-replicas-max-lag}, que limitam a perda de escritas numa partição à custa da disponibilidade, e comparar com os resultados do CockroachDB.
+    \item Reduzir a cadeia de deteção das falhas aplicacionais (intervalos de sondagem do HAProxy e do \textit{health check} BGP), que domina a interrupção de 11,41~s.
+    \item Medir o efeito de uma mudança de caminho \textit{anycast} a meio de uma ligação TCP e o balanceamento por múltiplos caminhos (ECMP), questões levantadas na proposta e não testadas.
+    \item Repetir o ensaio integrado em infraestrutura IaaS, com as zonas em regiões diferentes, para trocar o atraso emulado por um atraso real e variável.
+\end{itemize}

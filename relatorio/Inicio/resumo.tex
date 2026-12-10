@@ -1,5 +1,6 @@
 
-% Resumo
+% Resumo e Abstract (F4-2 — Gonçalo Fresco)
+% Valores: logs/*/MEDICOES.csv e logs/integracao/MEDICOES.csv (sínteses dos Capítulos 3 a 6).
 %--------------------------------------
 \vspace*{45pt}
 \begin{flushleft}
@@ -7,14 +8,30 @@
 \end{flushleft}
 \vspace*{10pt}
 
-% [A preencher no final do projeto]
-% Resumo em português do trabalho realizado: contexto, objetivos, metodologia e principais resultados.
+\hspace*{12pt}Este projeto estuda, de forma teórica e experimental, uma rede de distribuição de conteúdos (CDN) global em três camadas, construída num laboratório reprodutível em contentores Docker com duas zonas geográficas emuladas. Na camada de rede, as duas zonas anunciam o mesmo prefixo por BGP \textit{anycast} em FRRouting. Na camada \textit{edge}, um \textit{proxy} HAProxy por zona faz \textit{caching} e \textit{session stickiness}. Na camada de aplicação, uma aplicação \textit{web} sem estado local guarda as sessões numa base de dados distribuída pelas duas zonas (CockroachDB, comparado com Redis e Sentinel). O atraso entre zonas foi emulado com \texttt{tc netem} (RTT de 0 a 100~ms) e validado com um RTT real de 42,39~ms entre duas regiões Azure.
 
-
-
+\vspace*{8pt}
+\hspace*{12pt}Os resultados mostram que, numa falha de ligação sem sinalização, o BFD reduz a convergência do BGP de cerca de 193~s (\textit{timers} por omissão) para 0,99~s, e que o BGP não escolhe o caminho de menor latência sem política explícita. Na camada \textit{edge}, a cache reduziu o tempo de resposta médio de 7,06~ms para 5,11~ms e eliminou os pedidos aos servidores de aplicação, e a queda de um nó foi absorvida sem erros. Na camada de estado, a replicação assíncrona do Redis respondeu em cerca de 2~ms, mas numa partição perdeu entre 821 e 829 escritas já confirmadas; o CockroachDB não perdeu nenhuma, à custa de 0 a 5 RTT por escrita e da indisponibilidade da zona sem maioria. No ensaio integrado com 60~ms de RTT, o carrinho do utilizador foi preservado nas quatro falhas provocadas, com interrupções entre 1,64~s e 11,41~s. A localização do \textit{leaseholder} da base de dados mostrou-se decisiva para o tempo de interrupção.
 
 \vspace*{20pt}
 
-\noindent \textbf{Palavras-chave}: BGP, \textit{Anycast}, Alta Disponibilidade, \textit{Failover}, Convergência, BFD, FRRouting, Docker
+\noindent Palavras-chave: CDN, BGP \textit{Anycast}, BFD, \textit{Caching}, \textit{Session Stickiness}, Base de Dados Distribuída, Teorema CAP, \textit{Failover}, Alta Disponibilidade
 
+% --------------------------------------
+\newpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Abstract}
+\vspace*{45pt}
+\begin{flushleft}
+	{\Large \textbf{\scshape{Abstract}}}
+\end{flushleft}
+\vspace*{10pt}
 
+\hspace*{12pt}This project studies, theoretically and experimentally, a three-layer global content delivery network (CDN), built in a reproducible Docker container laboratory with two emulated geographic zones. In the network layer, both zones announce the same prefix through BGP anycast on FRRouting. In the edge layer, one HAProxy proxy per zone provides caching and session stickiness. In the application layer, a stateless web application stores user sessions in a database distributed across both zones (CockroachDB, compared with Redis and Sentinel). The inter-zone delay was emulated with \texttt{tc netem} (0 to 100~ms RTT) and checked against a real 42.39~ms RTT between two Azure regions.
+
+\vspace*{8pt}
+\hspace*{12pt}The results show that, for a link failure without signalling, BFD reduces BGP convergence from about 193~s (default timers) to 0.99~s, and that BGP does not choose the lowest-latency path without an explicit policy. In the edge layer, caching reduced the mean response time from 7.06~ms to 5.11~ms and removed the requests to the application servers, and the loss of one node was absorbed without errors. In the state layer, Redis asynchronous replication answered in about 2~ms but lost between 821 and 829 acknowledged writes during a partition, whereas CockroachDB lost none, at the cost of 0 to 5 RTTs per write and of the unavailability of the zone without a majority. In the integrated test with a 60~ms RTT, the user's shopping cart was preserved in all four induced failures, with interruptions between 1.64~s and 11.41~s. The location of the database leaseholder proved decisive for the interruption time.
+
+\vspace*{20pt}
+
+\noindent Keywords: CDN, BGP Anycast, BFD, Caching, Session Stickiness, Distributed Database, CAP Theorem, Failover, High Availability
