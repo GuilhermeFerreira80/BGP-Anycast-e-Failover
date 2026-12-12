@@ -5,6 +5,23 @@
 
 ---
 
+### 2026-12-12 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa:** apresentação oral do projeto (PowerPoint) e guião slide a slide, para os três elementos.
+- **Ficheiros adicionados (pasta nova `apresentacao/`):**
+  - `DD-2627-Grp04-Apresentacao.pptx`: 20 slides, com o orador de cada slide indicado na cor da camada e o guião nas notas do orador;
+  - `DD-2627-Grp04-Guiao-Apresentacao.md` e `.pdf`: o mesmo guião, para ler ou imprimir.
+- **Divisão (por fases e camadas, como no GitHub):**
+  - Rodrigo: slides 1, 2, 8–11 e 17 (~10 min);
+  - Guilherme: slides 4–7, 15 e 16 (~10,5 min);
+  - Gonçalo: slides 3, 12–14, 18 e 19 (~11 min);
+  - todos: slide 20 (perguntas).
+- **Fontes:** todos os números vêm dos Cap. 3–6 e de `logs/*/MEDICOES.csv`.
+- **Validação:** o ficheiro passou na verificação de estrutura do `.pptx`; os 20 slides foram revistos em imagem (LibreOffice em Docker). O PDF do guião foi compilado em TeX Live (Docker).
+- **Notas para os colegas:**
+  1. O guião explica os 8,69 s da repetição 1 com o leaseholder na Zona A (slides 16 e 18), e não com o arranque das capturas. Convém o Guilherme alinhar a frase do Cap. 6.
+  2. A duração total é de ~32 min. Se for preciso cortar, os primeiros candidatos são os slides 9, 11, 7 e 14.
+- **Próximo passo:** os colegas reveem os seus slides e o guião; ensaio em conjunto.
+
 ### 2026-12-10 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa (ID do plano):** I3-5 (Cap. 6, secção Gonçalo) e F4-2 (Resumo, Abstract e Conclusão)
 - **Sincronização:** `git fetch origin` + `git merge origin/main` (`bf1c5fd`, Exp. 6.1 do Guilherme).
