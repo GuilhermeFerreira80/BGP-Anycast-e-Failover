@@ -7,7 +7,8 @@ RUN apk add --no-cache \
     mtr \
     iperf3 \
     tcpdump \
-    bind-tools
+    bind-tools \
+    socat
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh

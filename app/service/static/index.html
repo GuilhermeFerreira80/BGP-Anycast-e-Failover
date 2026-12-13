@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DD-2627 Grp04 — Global CDN Anycast &amp; Stateful Failover</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-alt: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --zone-a: #38bdf8;
+    --zone-a-bg: rgba(56, 189, 248, 0.14);
+    --zone-b: #34d399;
+    --zone-b-bg: rgba(52, 211, 153, 0.14);
+    --err: #f87171;
+    --err-bg: rgba(248, 113, 113, 0.16);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.16);
+    --accent: #6366f1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 18px 20px 36px; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  .brand h1 { margin: 0; font-size: 1.2rem; letter-spacing: -0.01em; }
+  .brand p { margin: 2px 0 0; font-size: 0.84rem; color: var(--muted); }
+  .zone-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    transition: all 0.25s ease;
+  }
+  .zone-pill.zone-A { color: var(--zone-a); background: var(--zone-a-bg); border-color: var(--zone-a); }
+  .zone-pill.zone-B { color: var(--zone-b); background: var(--zone-b-bg); border-color: var(--zone-b); }
+  .zone-pill.zone-ERR { color: var(--err); background: var(--err-bg); border-color: var(--err); }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 10px currentColor;
+  }
+  .alert {
+    display: none;
+    padding: 11px 16px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border: 1px solid var(--warn);
+    background: var(--warn-bg);
+    color: #fde68a;
+  }
+  .alert.show { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .card .label {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .card .big {
+    font-size: 1.35rem;
+    font-weight: 700;
+    font-family: Consolas, monospace;
+    margin-bottom: 4px;
+  }
+  .card .sub {
+    font-size: 0.8rem;
+    color: var(--muted);
+    word-break: break-all;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.05fr 1.35fr;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+  h2 {
+    margin: 0 0 12px;
+    font-size: 0.98rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--panel-alt);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover { background: #334155; border-color: #64748b; }
+  button.primary { background: #2563eb; border-color: #3b82f6; }
+  button.primary:hover { background: #1d4ed8; }
+  button.danger { background: #7f1d1d; border-color: #ef4444; }
+  button.danger:hover { background: #991b1b; }
+  button.active { background: #065f46; border-color: #34d399; color: #d1fae5; }
+  .form-row { display: flex; gap: 8px; margin-bottom: 12px; }
+  input {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+  }
+  input[type="text"] { flex: 1; }
+  input[type="number"] { width: 72px; }
+  .cart-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 76px;
+  }
+  .cart-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-family: Consolas, monospace;
+    font-size: 0.86rem;
+  }
+  .cart-empty { color: var(--muted); font-size: 0.85rem; padding: 14px 0; text-align: center; }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-family: Consolas, monospace;
+  }
+  .b-ok { background: rgba(52, 211, 153, 0.16); color: var(--zone-b); }
+  .b-a { background: var(--zone-a-bg); color: var(--zone-a); }
+  .b-b { background: var(--zone-b-bg); color: var(--zone-b); }
+  .b-err { background: var(--err-bg); color: var(--err); }
+  .b-warn { background: var(--warn-bg); color: var(--warn); }
+  .spark-wrap {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+  }
+  .spark-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  svg.spark { width: 100%; height: 58px; display: block; }
+  .log-wrap {
+    max-height: 290px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #0f172a;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.78rem; font-family: Consolas, monospace; }
+  th, td { padding: 6px 8px; text-align: left; border-bottom: 1px solid #1e293b; }
+  th { position: sticky; top: 0; background: #1e293b; color: var(--muted); font-weight: 600; }
+  tr.failover-row { background: rgba(251, 191, 36, 0.14); }
+  tr.err-row { background: rgba(248, 113, 113, 0.12); }
+  footer {
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>Global CDN Proof-of-Concept — Painel do Cliente Anycast</h1>
+      <p>DD-2627 Grupo 04 (ISEC/DEIS) · BGP Anycast <code>192.168.100.1</code> · HAProxy Edge · FastAPI + CockroachDB</p>
+    </div>
+    <div id="zonePill" class="zone-pill">
+      <span class="dot"></span>
+      <span id="zonePillText">A ligar...</span>
+    </div>
+  </header>
+
+  <div id="failoverAlert" class="alert">
+    <span id="failoverAlertMsg"></span>
+    <button onclick="document.getElementById('failoverAlert').classList.remove('show')">Fechar</button>
+  </div>
+
+  <div class="grid-4">
+    <div class="card">
+      <div class="label">Camada 1 — Encaminhamento Anycast</div>
+      <div class="big" id="cZone">—</div>
+      <div class="sub">VIP: <code>192.168.100.1</code> · Failovers: <strong id="cFailovers">0</strong></div>
+    </div>
+    <div class="card">
+      <div class="label">Camada 2 — Proxy CDN Edge</div>
+      <div class="big" id="cEdge">—</div>
+      <div class="sub">Último /static: <span id="cCache">—</span></div>
+    </div>
+    <div class="card">
+      <div class="label">Camada 3 — App &amp; Estado (BD)</div>
+      <div class="big" id="cApp">—</div>
+      <div class="sub">SESSIONID: <code id="cSid">—</code></div>
+    </div>
+    <div class="card">
+      <div class="label">Desempenho Medido no Cliente</div>
+      <div class="big" id="cRtt">—</div>
+      <div class="sub">Server-Timing: <code id="cTiming">—</code></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <section class="card">
+      <h2>
+        <span>Carrinho Stateful (<code>/api/cart</code>)</span>
+        <span class="badge b-ok" id="cartCount">0 itens</span>
+      </h2>
+      <div class="controls">
+        <button class="primary" onclick="addItem('router-frr', 1)">+ router-frr</button>
+        <button class="primary" onclick="addItem('haproxy-edge', 1)">+ haproxy-edge</button>
+        <button class="primary" onclick="addItem('cockroach-db', 1)">+ cockroach-db</button>
+        <button onclick="fetchCart()">Ler Carrinho</button>
+        <button class="danger" onclick="clearCart()">Limpar</button>
+      </div>
+      <form class="form-row" onsubmit="event.preventDefault(); addCustom();">
+        <input id="customItem" type="text" placeholder="Artigo personalizado (ex.: bfd-fast)" required>
+        <input id="customQty" type="number" min="1" max="99" value="1">
+        <button type="submit">Adicionar</button>
+      </form>
+      <ul id="cartList" class="cart-list">
+        <li class="cart-empty">Carrinho vazio. Adiciona um item e derruba a Zona A para provar a persistência!</li>
+      </ul>
+      <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:8px;">
+        <button onclick="testStaticCache()">Testar Cache <code>/static/teste.txt</code></button>
+        <button onclick="fetchWhoami()">Testar <code>/api/whoami</code></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>Monitorização em Tempo Real (Auto-Poll 1s)</span>
+        <span style="display:flex; gap:6px;">
+          <button id="pollBtn" class="primary" onclick="togglePoll()">Iniciar Monitorização (1s)</button>
+          <button onclick="clearLogs()">Limpar Log</button>
+        </span>
+      </h2>
+      <div class="spark-wrap">
+        <div class="spark-meta">
+          <span>Latência RTT dos últimos 30 pedidos (ms)</span>
+          <span id="sparkStats">Min: — · Média: — · Máx: —</span>
+        </div>
+        <svg id="sparkSvg" class="spark" viewBox="0 0 420 58" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="log-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hora</th>
+              <th>Pedido</th>
+              <th>HTTP</th>
+              <th>Zona</th>
+              <th>Edge</th>
+              <th>App</th>
+              <th>Cache</th>
+              <th>RTT</th>
+            </tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <span>Todos os valores são lidos em tempo real dos cabeçalhos HTTP (<code>X-Zone</code>, <code>X-Edge-Node</code>, <code>X-App-Node</code>, <code>X-Cache-Status</code>, <code>Server-Timing</code>) e da API JSON.</span>
+    <span id="originInfo"></span>
+  </footer>
+</div>
+
+<script>
+let lastZone = null;
+let lastFailStart = null;
+let failoverCount = 0;
+let pollTimer = null;
+let inFlight = false;
+const rttHistory = [];
+const MAX_LOGS = 50;
+
+document.getElementById("originInfo").textContent = "Origem: " + window.location.origin;
+
+function nowTime() {
+  const d = new Date();
+  return d.toTimeString().split(" ")[0] + "." + String(d.getMilliseconds()).padStart(3, "0");
+}
+
+function setZoneUI(zone, ok, statusText) {
+  const pill = document.getElementById("zonePill");
+  const pillText = document.getElementById("zonePillText");
+  const cZone = document.getElementById("cZone");
+  pill.className = "zone-pill";
+  if (!ok) {
+    pill.classList.add("zone-ERR");
+    pillText.textContent = "SEM RESPOSTA (" + statusText + ")";
+    cZone.textContent = "FALHA";
+    cZone.style.color = "var(--err)";
+    return;
+  }
+  if (zone === "A") {
+    pill.classList.add("zone-A");
+    pillText.textContent = "ZONA A ATIVA (catchment local)";
+    cZone.textContent = "Zona A";
+    cZone.style.color = "var(--zone-a)";
+  } else if (zone === "B") {
+    pill.classList.add("zone-B");
+    pillText.textContent = "ZONA B ATIVA";
+    cZone.textContent = "Zona B";
+    cZone.style.color = "var(--zone-b)";
+  } else {
+    pillText.textContent = "Zona " + (zone || "?");
+    cZone.textContent = zone || "?";
+  }
+}
+
+function updateSparkline() {
+  const svg = document.getElementById("sparkSvg");
+  if (!rttHistory.length) { svg.innerHTML = ""; return; }
+  const okVals = rttHistory.filter(x => x.ok).map(x => x.rtt);
+  if (okVals.length) {
+    const min = Math.min(...okVals).toFixed(1);
+    const max = Math.max(...okVals).toFixed(1);
+    const avg = (okVals.reduce((a, b) => a + b, 0) / okVals.length).toFixed(1);
+    document.getElementById("sparkStats").textContent = `Min: ${min} ms · Média: ${avg} ms · Máx: ${max} ms`;
+  }
+  const maxY = Math.max(20, ...rttHistory.map(x => x.rtt)) * 1.15;
+  const w = 420, h = 58;
+  const step = rttHistory.length > 1 ? w / (rttHistory.length - 1) : w;
+  const pts = rttHistory.map((p, i) => {
+    const x = (i * step).toFixed(1);
+    const y = (h - 6 - (Math.min(p.rtt, maxY) / maxY) * (h - 12)).toFixed(1);
+    return { x, y, ...p };
+  });
+  const line = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
+  const dots = pts.map(p => {
+    const col = !p.ok ? "#f87171" : (p.zone === "B" ? "#34d399" : "#38bdf8");
+    return `<circle cx="${p.x}" cy="${p.y}" r="3" fill="${col}"/>`;
+  }).join("");
+  svg.innerHTML = `<path d="${line}" fill="none" stroke="#64748b" stroke-width="1.6"/>${dots}`;
+}
+
+function addLogRow(entry) {
+  const tbody = document.getElementById("logBody");
+  const tr = document.createElement("tr");
+  if (entry.isFailover) tr.className = "failover-row";
+  else if (!entry.ok) tr.className = "err-row";
+
+  const statusCls = entry.ok ? "b-ok" : "b-err";
+  const zoneCls = entry.zone === "A" ? "b-a" : (entry.zone === "B" ? "b-b" : "b-err");
+  const cacheCls = entry.cache === "HIT" ? "b-ok" : (entry.cache === "MISS" ? "b-warn" : "");
+
+  tr.innerHTML = `
+    <td>${entry.time}</td>
+    <td>${entry.req}</td>
+    <td><span class="badge ${statusCls}">${entry.status}</span></td>
+    <td><span class="badge ${zoneCls}">${entry.zone || "—"}</span></td>
+    <td>${entry.edge || "—"}</td>
+    <td>${entry.app || "—"}</td>
+    <td>${entry.cache ? `<span class="badge ${cacheCls}">${entry.cache}</span>` : "—"}</td>
+    <td>${entry.rtt.toFixed(1)} ms</td>
+  `;
+  tbody.prepend(tr);
+  while (tbody.children.length > MAX_LOGS) tbody.removeChild(tbody.lastChild);
+}
+
+function renderCart(data) {
+  const list = document.getElementById("cartList");
+  const count = document.getElementById("cartCount");
+  if (data && data.session_id) {
+    document.getElementById("cSid").textContent = data.session_id;
+  }
+  const items = (data && data.items) ? data.items : [];
+  const totalQty = items.reduce((s, it) => s + it.qty, 0);
+  count.textContent = `${totalQty} ${totalQty === 1 ? "item" : "itens"}`;
+  if (!items.length) {
+    list.innerHTML = `<li class="cart-empty">Carrinho vazio. Adiciona um item e derruba a Zona A para testar!</li>`;
+    return;
+  }
+  list.innerHTML = items.map(it => `
+    <li class="cart-item">
+      <span>${it.item}</span>
+      <span class="badge b-ok">qty: ${it.qty}</span>
+    </li>
+  `).join("");
+}
+
+async function apiCall(method, url, bodyObj = null, isStatic = false) {
+  const t0 = performance.now();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 3500);
+  try {
+    const opts = { method, credentials: "same-origin", cache: "no-store", signal: controller.signal };
+    if (bodyObj) {
+      opts.headers = { "Content-Type": "application/json" };
+      opts.body = JSON.stringify(bodyObj);
+    }
+    const resp = await fetch(url, opts);
+    clearTimeout(timeoutId);
+    const rtt = performance.now() - t0;
+
+    const zone = resp.headers.get("X-Zone") || "";
+    const edge = resp.headers.get("X-Edge-Node") || "";
+    const appNode = resp.headers.get("X-App-Node") || "";
+    const cache = resp.headers.get("X-Cache-Status") || "";
+    const age = resp.headers.get("Age");
+    const timing = resp.headers.get("Server-Timing") || "—";
+    const ok = resp.ok;
+
+    if (edge) document.getElementById("cEdge").textContent = edge;
+    if (appNode) document.getElementById("cApp").textContent = appNode;
+    document.getElementById("cRtt").textContent = rtt.toFixed(1) + " ms";
+    document.getElementById("cTiming").textContent = timing;
+    if (isStatic) {
+      document.getElementById("cCache").innerHTML =
+        `<span class="badge ${cache === "HIT" ? "b-ok" : "b-warn"}">${cache || "—"}</span>` +
+        (age !== null ? ` (Age: ${age}s)` : "");
+    }
+
+    let isFailover = false;
+    if (ok && zone) {
+      setZoneUI(zone, true, resp.status);
+      if (lastZone && lastZone !== zone) {
+        failoverCount++;
+        isFailover = true;
+        document.getElementById("cFailovers").textContent = failoverCount;
+        const downSec = lastFailStart ? ` após ${((performance.now() - lastFailStart) / 1000).toFixed(2)}s de falha` : "";
+        const msg = `Failover detetado: Zona ${lastZone} → Zona ${zone} (${edge} / ${appNode || "cache"})${downSec}.`;
+        document.getElementById("failoverAlertMsg").textContent = msg;
+        document.getElementById("failoverAlert").classList.add("show");
+      }
+      lastZone = zone;
+      lastFailStart = null;
+    } else if (!ok) {
+      if (!lastFailStart) lastFailStart = performance.now();
+      setZoneUI("", false, "HTTP " + resp.status);
+    }
+
+    rttHistory.push({ rtt, ok, zone });
+    if (rttHistory.length > 30) rttHistory.shift();
+    updateSparkline();
+
+    addLogRow({
+      time: nowTime(),
+      req: `${method} ${url}`,
+      status: resp.status,
+      zone, edge, app: appNode, cache, rtt, ok, isFailover
+    });
+
+    if (ok && !isStatic && resp.status !== 204) {
+      return await resp.json();
+    }
+    return null;
+  } catch (err) {
+    clearTimeout(timeoutId);
+    const rtt = performance.now() - t0;
+    if (!lastFailStart) lastFailStart = performance.now();
+    const reason = err.name === "AbortError" ? "TIMEOUT" : "ERRO REDE";
+    setZoneUI("", false, reason);
+    document.getElementById("cRtt").textContent = reason;
+    rttHistory.push({ rtt, ok: false, zone: "" });
+    if (rttHistory.length > 30) rttHistory.shift();
+    updateSparkline();
+    addLogRow({
+      time: nowTime(),
+      req: `${method} ${url}`,
+      status: reason,
+      zone: "", edge: "", app: "", cache: "", rtt, ok: false, isFailover: false
+    });
+    return null;
+  }
+}
+
+async function fetchCart() {
+  const data = await apiCall("GET", "/api/cart");
+  if (data) renderCart(data);
+}
+
+async function addItem(item, qty) {
+  const data = await apiCall("POST", "/api/cart/items", { item, qty });
+  if (data) renderCart(data);
+}
+
+async function addCustom() {
+  const itemEl = document.getElementById("customItem");
+  const qtyEl = document.getElementById("customQty");
+  const item = itemEl.value.trim();
+  const qty = parseInt(qtyEl.value, 10) || 1;
+  if (!item) return;
+  await addItem(item, qty);
+  itemEl.value = "";
+}
+
+async function clearCart() {
+  await apiCall("DELETE", "/api/cart");
+  await fetchCart();
+}
+
+async function fetchWhoami() {
+  const data = await apiCall("GET", "/api/whoami");
+  if (data && data.session_id) document.getElementById("cSid").textContent = data.session_id;
+}
+
+async function testStaticCache() {
+  await apiCall("GET", "/static/teste.txt", null, true);
+}
+
+function togglePoll() {
+  const btn = document.getElementById("pollBtn");
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    btn.textContent = "Iniciar Monitorização (1s)";
+    btn.classList.remove("active");
+    btn.classList.add("primary");
+  } else {
+    btn.textContent = "Parar Monitorização (ativo)";
+    btn.classList.remove("primary");
+    btn.classList.add("active");
+    pollTimer = setInterval(async () => {
+      if (inFlight) return;
+      inFlight = true;
+      await fetchCart();
+      inFlight = false;
+    }, 1000);
+  }
+}
+
+function clearLogs() {
+  document.getElementById("logBody").innerHTML = "";
+  rttHistory.length = 0;
+  updateSparkline();
+}
+
+// Arranque inicial
+(async () => {
+  await fetchCart();
+  await testStaticCache();
+})();
+</script>
+</body>
+</html>
