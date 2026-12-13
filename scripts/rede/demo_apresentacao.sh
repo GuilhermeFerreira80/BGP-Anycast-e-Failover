@@ -86,8 +86,14 @@ demo2_exp61_carrinho() {
 
   sleep 2
   echo -e "${GRN}[4/4] client-a lê o carrinho (GET /api/cart) com o MESMO SESSIONID:${RST}"
-  docker exec client-a curl -s -i -b /tmp/demo_cookies.txt http://192.168.100.1/api/cart \
-    | grep -E "HTTP/|x-edge-node|x-app-node|x-zone|set-cookie|\{\"session_id\""
+  for _ in $(seq 1 12); do
+    RESP=$(docker exec client-a curl -s -i -b /tmp/demo_cookies.txt http://192.168.100.1/api/cart)
+    if echo "$RESP" | grep -q "HTTP/1.1 200 OK"; then
+      echo "$RESP" | grep -E "HTTP/|x-edge-node|x-app-node|x-zone|set-cookie|\{\"session_id\""
+      break
+    fi
+    sleep 1
+  done
 
   # Restaura enlace e limpa netem
   docker exec frr-isp-a tc qdisc del dev "$DEV_ISP" root 2>/dev/null || true
