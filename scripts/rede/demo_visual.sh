@@ -78,11 +78,13 @@ cmd_exp1() {
   sleep 4
   RUN_TAG="$(date +%s)"
   echo "  -> 1.o pedido (cache fria):"
-  curl -sS -D - -o /dev/null "http://127.0.0.1:${CLI_A}/static/teste.txt?demo=${RUN_TAG}" | grep -iE "^(HTTP/|x-edge-node|x-cache-status|age):" | sed 's/^/     /'
+  H1="$(curl -sSi "http://127.0.0.1:${CLI_A}/static/teste.txt?demo=${RUN_TAG}" | tr -d '\r')"
+  printf '%s\n' "$H1" | grep -iE "^(HTTP/|x-edge-node|x-cache-status|age)" | sed 's/^/     /' || true
   echo "  -> 2.o pedido (cache quente em RAM):"
-  curl -sS -D - -o /dev/null "http://127.0.0.1:${CLI_A}/static/teste.txt?demo=${RUN_TAG}" | grep -iE "^(HTTP/|x-edge-node|x-cache-status|age):" | sed 's/^/     /'
+  H2="$(curl -sSi "http://127.0.0.1:${CLI_A}/static/teste.txt?demo=${RUN_TAG}" | tr -d '\r')"
+  printf '%s\n' "$H2" | grep -iE "^(HTTP/|x-edge-node|x-cache-status|age)" | sed 's/^/     /' || true
   # Aquece tambem /static/teste.txt sem query para o browser em janela anonima ver HIT imediato
-  curl -sS -o /dev/null "http://127.0.0.1:${CLI_A}/static/teste.txt"
+  curl -sS "http://127.0.0.1:${CLI_A}/static/teste.txt" >/dev/null || true
   echo "[2/3] A ativar atraso WAN de 60 ms RTT (30 ms/sentido no frr-tier1)..."
   ./scripts/rede/netem.sh set 60
 
