@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-13 20:56 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** Script guiado `scripts/rede/demo_visual.sh` (`reset|1|2|3`) + correção `cache: default` em `/static/index.html`
+- **Objetivo:** Criar script interativo `scripts/rede/demo_visual.sh` com opção `reset` (limpa tudo e sobe os 21 contentores de raiz) e 3 demonstrações visuais guiadas no browser (Exp. 1 Cache `MISS->HIT` vs Estado Global a 60 ms; Exp. 2 Failover silencioso BGP+BFD ~1,6 s + CockroachDB; Exp. 3 Failover aplicacional `HAProxy 503` + `hc-on` ~11 s + recuperação automática B→A).
+- **Ficheiros alterados:** `scripts/rede/demo_visual.sh`, `app/service/static/index.html`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Sintaxe bash validada (`bash -n`); fluxo `MISS->HIT` confirmado no HAProxy após `cache: default`.
+- **Próximo passo:** Executar `./scripts/rede/demo_visual.sh reset` seguido de `1`, `2` e `3` para gravar/demonstrar na apresentação.
+
 ### 2026-12-13 19:15 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** Interface visual estática do cliente Anycast + túnel `socat` + `hc-on`/`hc-off` + atualização do relatório
 - **Objetivo:** Criar uma interface web estática (`app/service/static/index.html`) que apresenta em tempo real os cabeçalhos HTTP reais (`X-Zone`, `X-Edge-Node`, `X-App-Node`, `X-Cache-Status`, `Server-Timing`), RTT medido no cliente, carrinho *stateful* (`SESSIONID`) e auto-poll de 1 s para observar *failover* no browser; configurar túnel TCP `socat` em `client-a` (`127.0.0.1:18081`) e `client-b` (`127.0.0.1:18082`) para `192.168.100.1:80` (atravessando BGP Anycast real); adicionar `hc-on`/`hc-off` ao `scripts/rede/integracao_rede.sh`; documentar no Capítulo 6 e atualizar `DD-2627-Proj-Grp04-Overleaf.zip`.
