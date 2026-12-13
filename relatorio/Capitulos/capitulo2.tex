@@ -40,7 +40,7 @@ Q9 & Quanto demora o \textit{failover} ponta a ponta (BFD e \textit{health check
 
 \section{Tecnologias Escolhidas e Arquitetura Global}
 
-Para executar mais de vinte nós num computador pessoal com reprodutibilidade total em Git e capturas \texttt{tcpdump}/\texttt{tshark} nos \textit{namespaces} de rede, optou-se por Docker Compose mantendo a imagem FRRouting~10.3.1 prevista para o GNS3~\cite{frr:docs} (Tabela~\ref{tab:prop:tech}).
+Para executar mais de vinte nós num computador pessoal com reprodutibilidade total em Git e capturas \texttt{tcpdump}/\texttt{tshark} nos \textit{namespaces} de rede, optou-se por Docker Compose mantendo a imagem FRRouting~10.3.1 prevista para o GNS3~\cite{frr:docs} (Tabela~\ref{tab:prop:tech}). A portabilidade desta solução foi ainda validada na nuvem privada Proxmox~VE (PVE) do DEIS, onde os mesmos vinte e um contentores correram sem alterações numa máquina virtual Ubuntu dedicada.
 
 \begin{table}[htbp]
 \centering

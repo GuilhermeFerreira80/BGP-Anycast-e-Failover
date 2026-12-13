@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-13 14:25 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** Validação Proxmox VE + Apresentação final com vídeos + atualização do relatório
+- **Objetivo:** Provisionar VM `106100 (DD-Grp04-GlobalCDN)` no Proxmox VE (`pve-laceds3`, `PoolTeam06`, *Linked Clone* de `200010`, 4 vCPU, 6 GB RAM, `vmbr61`, disco 28,5 GiB), correr os 21 contentores das 3 camadas (`12 PASS | 0 FAIL`), gravar e cortar 2 vídeos curtos H.264 `+faststart` (Demo 1 BGP+BFD 33 s e Demo 2 Exp. 6.1 30 s), embuti-los no PowerPoint (`DD-2627-Grp04-Apresentacao-Final.pptx`, 22 slides), atualizar o guião de apresentação (`.md` + `.pdf`), atualizar Caps. 2, 6 e Anexo A com a validação PVE e regenerar `DD-2627-Proj-Grp04-Overleaf.zip`.
+- **Ficheiros alterados:** `apresentacao/DD-2627-Grp04-Apresentacao-Final.pptx`, `apresentacao/DD-2627-Grp04-Guiao-Apresentacao.{md,pdf}`, `relatorio/Capitulos/capitulo2.tex`, `relatorio/Capitulos/capitulo6.tex`, `relatorio/Anexos/anexoA.tex`, `DD-2627-Proj-Grp04-Overleaf.zip`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** PVE `12 PASS | 0 FAIL`; vídeos Demo 1 e Demo 2 gravados ao vivo na VM `106100` e embutidos no PowerPoint (11,58 MB, 22 slides); relatório auditado (`0` `\textbf`/`\text{`/`\preencher`) e `.zip` Overleaf regenerado.
+- **Próximo passo:** Fechar o ficheiro antigo no PowerPoint se quiser substituir `DD-2627-Grp04-Apresentacao.pptx` por `DD-2627-Grp04-Apresentacao-Final.pptx`, suspender a VM `106100` no Proxmox (boa vizinhança) e recompilar o PDF final no Overleaf.
+
 ### 2026-12-10 14:50 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** I3-5 (alinhamento da secção Guilherme do Cap. 6 com diagnóstico do *leaseholder* do Gonçalo)
 - **Objetivo:** Corrigir a explicação dos 8,69 s na repetição 1 da Exp. 6.1 em `relatorio/Capitulos/capitulo6.tex`, alinhando-a com o diagnóstico comprovado em `Cap06-03.pcapng` (transferência do *leaseholder* CockroachDB da Zona A para a Zona B, e não arranque das capturas).

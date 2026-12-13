@@ -84,7 +84,7 @@ router bgp 65101
 
 \subsection*{A.4 Instruções de Reprodução do Ambiente Integrado (3 Camadas)}
 
-Pré-requisitos: Docker Engine (ou Docker Desktop com WSL2), Python~3.12+ e Wireshark/\texttt{tshark}. A partir da raiz do repositório:
+Pré-requisitos: Docker Engine (em Linux nativo, como a VM~\texttt{106100} \texttt{DD-Grp04-GlobalCDN} no Proxmox~VE do DEIS com 4~vCPU, 6~GiB RAM e disco expandido para 28,5~GiB na \texttt{vmbr61}, ou Docker Desktop com WSL2), Python~3.12+ e Wireshark/\texttt{tshark}. A partir da raiz do repositório:
 
 \begin{lstlisting}[caption={Sequência de comandos para reproduzir o ambiente integrado e a Exp.~6.1}]
 # 1. Camada 1 (Rede: 5 routers FRR, redes grp04-zona-a/b, clientes e BFD 300ms x3)
