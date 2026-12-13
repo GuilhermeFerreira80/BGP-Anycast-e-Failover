@@ -5,6 +5,11 @@
 
 ---
 
+### 2026-12-13 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa:** limpeza da pasta `apresentacao/`.
+- **Alteração:** removido `apresentacao/DD-2627-Grp04-Apresentacao.pptx`, a versão de 20 slides sem vídeos. Passa a existir só `DD-2627-Grp04-Apresentacao-Final.pptx` (22 slides, com as Demos 1 e 2 do Guilherme), mais o guião em MD e PDF, que já corresponde à versão final.
+- **Sincronização:** branch `goncalo` atualizada com `origin/main` (`de4e309`).
+
 ### 2026-12-12 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa:** apresentação oral do projeto (PowerPoint) e guião slide a slide, para os três elementos.
 - **Ficheiros adicionados (pasta nova `apresentacao/`):**
