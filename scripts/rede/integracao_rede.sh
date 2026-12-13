@@ -22,9 +22,9 @@ cmd_up() {
   docker compose -f "$COMPOSE_ISO" down >/dev/null 2>&1 || true
   docker compose -f "$COMPOSE_INT" up -d --build
 
-  echo "A aguardar convergência eBGP (192.168.100.0/24 com 2 caminhos em frr-isp-a)..."
+  echo "A aguardar convergência eBGP (192.168.100.0/24 com 2 caminhos em frr-tier1)..."
   for _ in $(seq 1 30); do
-    if docker exec frr-isp-a vtysh -c "show bgp ipv4 unicast 192.168.100.0/24" 2>/dev/null | grep -q "Paths: (2 available"; then
+    if docker exec frr-tier1 vtysh -c "show bgp ipv4 unicast 192.168.100.0/24" 2>/dev/null | grep -q "Paths: (2 available"; then
       echo "Camada 1 integrada pronta! Redes criadas: grp04-zona-a (172.16.1.0/24) e grp04-zona-b (172.16.2.0/24)."
       return 0
     fi
