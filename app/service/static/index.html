@@ -452,7 +452,7 @@ async function apiCall(method, url, bodyObj = null, isStatic = false) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 3500);
   try {
-    const opts = { method, credentials: "same-origin", cache: "no-store", signal: controller.signal };
+    const opts = { method, credentials: "same-origin", cache: isStatic ? "default" : "no-store", signal: controller.signal };
     if (bodyObj) {
       opts.headers = { "Content-Type": "application/json" };
       opts.body = JSON.stringify(bodyObj);
