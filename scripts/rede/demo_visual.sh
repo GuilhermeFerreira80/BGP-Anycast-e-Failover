@@ -73,17 +73,23 @@ cmd_exp1() {
   echo "  EXP. VISUAL 1: Cache HTTP (MISS -> HIT) vs Estado Global (60ms)"
   echo "=================================================================="
   ensure_prefix_a
-  echo "[1/3] A reiniciar edge-a para esvaziar a cache RAM (garantir MISS no 1.o clique)..."
+  echo "[1/3] A reiniciar edge-a para esvaziar a cache RAM e provar MISS -> HIT via Anycast (18081)..."
   docker restart edge-a >/dev/null
   sleep 4
+  RUN_TAG="$(date +%s)"
+  echo "  -> 1.o pedido (cache fria):"
+  curl -sS -D - -o /dev/null "http://127.0.0.1:${CLI_A}/static/teste.txt?demo=${RUN_TAG}" | grep -iE "^(HTTP/|x-edge-node|x-cache-status|age):" | sed 's/^/     /'
+  echo "  -> 2.o pedido (cache quente em RAM):"
+  curl -sS -D - -o /dev/null "http://127.0.0.1:${CLI_A}/static/teste.txt?demo=${RUN_TAG}" | grep -iE "^(HTTP/|x-edge-node|x-cache-status|age):" | sed 's/^/     /'
+  # Aquece tambem /static/teste.txt sem query para o browser em janela anonima ver HIT imediato
+  curl -sS -o /dev/null "http://127.0.0.1:${CLI_A}/static/teste.txt"
   echo "[2/3] A ativar atraso WAN de 60 ms RTT (30 ms/sentido no frr-tier1)..."
   ./scripts/rede/netem.sh set 60
 
   echo ""
-  echo "[3/3] Agora no browser em http://127.0.0.1:${CLI_A}/static/index.html (faz Ctrl+F5):"
-  echo "  1. Abertura da pagina faz o 1.o pedido a /static/teste.txt -> MISS (amarelo)."
-  echo "  2. Clica em 'Testar Cache /static/teste.txt' -> HIT (verde) + Age, latencia ~2-5 ms!"
-  echo "  3. Clica em 'Ler Carrinho' (/api/cart) -> BYPASS, latencia ~75 ms"
+  echo "[3/3] Agora no browser em janela ANONIMA em http://127.0.0.1:${CLI_A}/static/index.html:"
+  echo "  1. Clica em 'Testar Cache /static/teste.txt' -> HIT (verde) + Age, latencia ~2-5 ms (100% RAM edge-a)!"
+  echo "  2. Clica em 'Ler Carrinho' (/api/cart) -> BYPASS, latencia ~75 ms"
   echo "     (porque o leaseholder CockroachDB esta na Zona B a 60 ms de distancia)."
   pause
 
