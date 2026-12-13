@@ -480,7 +480,7 @@ async function apiCall(method, url, bodyObj = null, isStatic = false) {
     }
 
     let isFailover = false;
-    if (ok && zone) {
+    if (!isStatic && ok && zone) {
       setZoneUI(zone, true, resp.status);
       if (lastZone && lastZone !== zone) {
         failoverCount++;
@@ -493,7 +493,7 @@ async function apiCall(method, url, bodyObj = null, isStatic = false) {
       }
       lastZone = zone;
       lastFailStart = null;
-    } else if (!ok) {
+    } else if (!isStatic && !ok) {
       if (!lastFailStart) lastFailStart = performance.now();
       setZoneUI("", false, "HTTP " + resp.status);
     }
@@ -597,7 +597,6 @@ function clearLogs() {
 // Arranque inicial
 (async () => {
   await fetchCart();
-  await testStaticCache();
 })();
 </script>
 </body>
