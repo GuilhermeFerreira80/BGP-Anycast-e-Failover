@@ -286,7 +286,8 @@
         <li class="cart-empty">Carrinho vazio. Adiciona um item e derruba a Zona A para provar a persistência!</li>
       </ul>
       <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:8px;">
-        <button onclick="testStaticCache()">Testar Cache <code>/static/teste.txt</code></button>
+        <button onclick="testStaticCache()">Testar Cache (<code>MISS → HIT</code>)</button>
+        <button onclick="resetCacheKey()">Nova Chave (forçar MISS)</button>
         <button onclick="fetchWhoami()">Testar <code>/api/whoami</code></button>
       </div>
     </section>
@@ -563,8 +564,15 @@ async function fetchWhoami() {
   if (data && data.session_id) document.getElementById("cSid").textContent = data.session_id;
 }
 
+let cacheKey = String(Date.now()).slice(-5);
+
 async function testStaticCache() {
-  await apiCall("GET", "/static/teste.txt", null, true);
+  await apiCall("GET", "/static/cache-demo.txt?k=" + cacheKey, null, true);
+}
+
+function resetCacheKey() {
+  cacheKey = String(Date.now()).slice(-5);
+  document.getElementById("cCache").innerHTML = `<span class="badge b-warn">nova chave ?k=${cacheKey}</span>`;
 }
 
 function togglePoll() {

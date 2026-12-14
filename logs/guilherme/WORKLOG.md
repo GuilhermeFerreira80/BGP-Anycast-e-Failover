@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-14 00:25 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** Endpoint `/static/cache-demo.txt` (`max-age=1, s-maxage=3600`) para demonstração visual `MISS → HIT` no browser
+- **Objetivo:** Permitir demonstrar `MISS` no 1.º clique e `HIT` (com `Age` crescente) nos cliques seguintes diretamente no browser (`app/service/static/index.html`) sem interferência da cache local do Chrome (`max-age=1` para browser, `s-maxage=3600` para HAProxy RAM), mantendo `/static/teste.txt` intacto conforme o contrato.
+- **Ficheiros alterados:** `app/service/main.py`, `app/service/static/index.html`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Validado ao vivo: 1.º pedido `MISS` (`edge-a`), 2.º pedido após 2 s `HIT` (`age: 2`, `edge-a`); botão `Nova Chave (forçar MISS)` adicionado para repetir a demonstração em direto.
+- **Próximo passo:** Gravar ou apresentar a Exp. 1 com `MISS → HIT` visíveis lado a lado na tabela do browser.
+
 ### 2026-12-13 20:56 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** Script guiado `scripts/rede/demo_visual.sh` (`reset|1|2|3`) + correção `cache: default` em `/static/index.html`
 - **Objetivo:** Criar script interativo `scripts/rede/demo_visual.sh` com opção `reset` (limpa tudo e sobe os 21 contentores de raiz) e 3 demonstrações visuais guiadas no browser (Exp. 1 Cache `MISS->HIT` vs Estado Global a 60 ms; Exp. 2 Failover silencioso BGP+BFD ~1,6 s + CockroachDB; Exp. 3 Failover aplicacional `HAProxy 503` + `hc-on` ~11 s + recuperação automática B→A).
