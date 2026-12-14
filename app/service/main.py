@@ -76,6 +76,8 @@ async def common_headers(request: Request, call_next):
     path = request.url.path
     if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    elif path == "/static/cache-demo.txt":
+        response.headers["Cache-Control"] = "public, max-age=1, s-maxage=3600"
     elif path.startswith("/static/"):
         response.headers["Cache-Control"] = "public, max-age=3600"
 
@@ -148,6 +150,18 @@ def add_item(body: CartItem, sid: str = Depends(session_id),
 def clear_cart(sid: str = Depends(session_id), store: Store = Depends(get_store)):
     store.clear_cart(sid)
     return Response(status_code=204)
+
+
+@app.get("/static/cache-demo.txt")
+def static_cache_demo():
+    # Ativo estatico (~100 KiB) sem ETag: HAProxy guarda em RAM (s-maxage=3600),
+    # browser nao guarda em disco (max-age=0) -> permite observar MISS -> HIT no browser.
+    payload = "DD-2627 Grp04 Global CDN — ativo estatico de demonstracao de cache HTTP.\n" * 1400
+    return Response(
+        content=payload,
+        media_type="text/plain; charset=utf-8",
+        headers={"Cache-Control": "public, max-age=1, s-maxage=3600"},
+    )
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
