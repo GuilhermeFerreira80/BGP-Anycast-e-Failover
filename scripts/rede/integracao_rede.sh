@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # I3-1: Orquestração da Camada 1 para o ambiente integrado (Fase 3)
-# Uso: ./scripts/rede/integracao_rede.sh {up|down|bfd-on|bfd-off|status}
+# Uso: ./scripts/rede/integracao_rede.sh {up|down|bfd-on|bfd-off|hc-on|hc-off|status}
 
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -22,9 +22,9 @@ cmd_up() {
   docker compose -f "$COMPOSE_ISO" down >/dev/null 2>&1 || true
   docker compose -f "$COMPOSE_INT" up -d --build
 
-  echo "A aguardar convergência eBGP (192.168.100.0/24 com 2 caminhos em frr-isp-a)..."
+  echo "A aguardar convergência eBGP (192.168.100.0/24 com 2 caminhos em frr-tier1)..."
   for _ in $(seq 1 30); do
-    if docker exec frr-isp-a vtysh -c "show bgp ipv4 unicast 192.168.100.0/24" 2>/dev/null | grep -q "Paths: (2 available"; then
+    if docker exec frr-tier1 vtysh -c "show bgp ipv4 unicast 192.168.100.0/24" 2>/dev/null | grep -q "Paths: (2 available"; then
       echo "Camada 1 integrada pronta! Redes criadas: grp04-zona-a (172.16.1.0/24) e grp04-zona-b (172.16.2.0/24)."
       return 0
     fi
@@ -53,6 +53,35 @@ cmd_bfd_off() {
   echo "BFD desativado nos pares Edge."
 }
 
+cmd_hc_on() {
+  local script_dir
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  for z in a b; do
+    local pidfile="/tmp/grp04-hc-${z}.pid"
+    local logfile="/tmp/grp04-hc-${z}.log"
+    if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+      echo "Healthcheck BGP Zona ${z^^} já está ativo (PID $(cat "$pidfile"))."
+    else
+      nohup bash "$script_dir/healthcheck_bgp.sh" "$z" 1 3 2 >"$logfile" 2>&1 &
+      echo $! >"$pidfile"
+      echo "Healthcheck BGP Zona ${z^^} ativado (PID $!, log: $logfile)."
+    fi
+  done
+}
+
+cmd_hc_off() {
+  for z in a b; do
+    local pidfile="/tmp/grp04-hc-${z}.pid"
+    if [ -f "$pidfile" ]; then
+      local pid
+      pid="$(cat "$pidfile")"
+      kill "$pid" 2>/dev/null || true
+      rm -f "$pidfile"
+      echo "Healthcheck BGP Zona ${z^^} parado (PID $pid)."
+    fi
+  done
+}
+
 cmd_status() {
   echo "=== Contentores da Camada 1 ==="
   docker compose -f "$COMPOSE_INT" ps --format "table {{.Name}}\t{{.Status}}"
@@ -68,9 +97,19 @@ cmd_status() {
     code=$(docker exec "frr-edge-${name#edge-}" sh -c "wget -q -S -T 1 -O /dev/null http://172.16.${num}.10/health 2>&1 | awk '/^  HTTP\\//{c=\$2} END{print (c?c:\"offline\")}'" 2>/dev/null || echo "offline")
     echo "  $name (172.16.${num}.10/health): $code"
   done
+  echo "=== Healthcheck BGP (hc-on/hc-off) ==="
+  for z in a b; do
+    local pidfile="/tmp/grp04-hc-${z}.pid"
+    if [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null; then
+      echo "  Zona ${z^^}: ATIVO (PID $(cat "$pidfile"), log: /tmp/grp04-hc-${z}.log)"
+    else
+      echo "  Zona ${z^^}: inativo (ativar com: $0 hc-on)"
+    fi
+  done
 }
 
 cmd_down() {
+  cmd_hc_off
   docker compose -f "$COMPOSE_INT" down
 }
 
@@ -79,9 +118,11 @@ case "${1:-}" in
   down) cmd_down ;;
   bfd-on) cmd_bfd_on ;;
   bfd-off) cmd_bfd_off ;;
+  hc-on) cmd_hc_on ;;
+  hc-off) cmd_hc_off ;;
   status) cmd_status ;;
   *)
-    echo "Uso: $0 {up|down|bfd-on|bfd-off|status}" >&2
+    echo "Uso: $0 {up|down|bfd-on|bfd-off|hc-on|hc-off|status}" >&2
     exit 1
     ;;
 esac

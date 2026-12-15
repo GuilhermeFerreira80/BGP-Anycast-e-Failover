@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <title>Terminal - Definition of Done</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #0b0c10;
+      color: #e0e0e0;
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 13.5px;
+      line-height: 1.42;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .header {
+      background-color: #12131a;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .traffic-lights {
+      display: flex;
+      gap: 8px;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+    .dot.red { background-color: #ff5f56; }
+    .dot.yellow { background-color: #ffbd2e; }
+    .dot.green { background-color: #27c93f; }
+    .title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #9ca3af;
+      letter-spacing: 0.4px;
+    }
+    .terminal-content {
+      flex: 1;
+      padding: 18px 28px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      font-feature-settings: "liga" 0;
+    }
+    .prompt {
+      color: #6366f1;
+      font-weight: bold;
+    }
+    .cmd {
+      color: #ffffff;
+      font-weight: bold;
+    }
+    .green {
+      color: #10b981;
+    }
+    .cyan {
+      color: #06b6d4;
+    }
+    .yellow {
+      color: #f59e0b;
+    }
+    .dim {
+      color: #6b7280;
+    }
+    .white {
+      color: #f3f4f6;
+    }
+    .bold {
+      font-weight: bold;
+    }
+    .cursor {
+      display: inline-block;
+      width: 8px;
+      height: 15px;
+      background-color: #6366f1;
+      vertical-align: middle;
+      animation: blink 1s step-end infinite;
+      margin-left: 2px;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="traffic-lights">
+      <div class="dot red"></div>
+      <div class="dot yellow"></div>
+      <div class="dot green"></div>
+    </div>
+    <div class="title">GPS 2026/2027 • Grupo 35 • Terminal PowerShell — Verificação de Qualidade e DoD (Vitest &amp; ESLint)</div>
+    <div style="font-size: 12px; color: #6b7280; font-family: sans-serif;">node v24.14.0</div>
+  </div>
+
+  <div class="terminal-content" id="output">
+    <div id="line1"><span class="prompt">PS C:\Users\RaptorD\Documents\GitHub\GPS\gps2627_g35&gt; </span><span id="cmd1" class="cmd"></span><span id="cursor1" class="cursor"></span></div>
+    <div id="output1" style="display:none; margin-top: 6px; margin-bottom: 14px;"></div>
+
+    <div id="line2" style="display:none;"><span class="prompt">PS C:\Users\RaptorD\Documents\GitHub\GPS\gps2627_g35&gt; </span><span id="cmd2" class="cmd"></span><span id="cursor2" class="cursor"></span></div>
+    <div id="output2" style="display:none; margin-top: 6px;"></div>
+
+    <div id="line3" style="display:none; margin-top: 12px;"><span class="prompt">PS C:\Users\RaptorD\Documents\GitHub\GPS\gps2627_g35&gt; </span><span class="cursor"></span></div>
+  </div>
+
+  <script>
+    async function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function typeText(targetId, text, speed = 42) {
+      const el = document.getElementById(targetId);
+      for (let i = 0; i < text.length; i++) {
+        el.textContent += text[i];
+        await sleep(speed);
+      }
+    }
+
+    const testSuiteLines = [
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">aiService.test.js</span> <span class="dim">(23 tests) 54ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">aiValidation.test.js</span> <span class="dim">(28 tests) 44ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">timetableGenerator.test.js</span> <span class="dim">(14 tests) 29ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">timetableExport.test.js</span> <span class="dim">(14 tests) 85ms</span>',
+      ' <span class="green">✓</span> <span class="dim">server/</span><span class="white">aiLimits.test.js</span> <span class="dim">(12 tests) 56ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">authService.test.js</span> <span class="dim">(9 tests) 25ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">aiRateLimiter.test.js</span> <span class="dim">(7 tests) 31ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/mocks/</span><span class="white">academicCatalog.test.js</span> <span class="dim">(7 tests) 16ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">curricularUnitService.test.js</span> <span class="dim">(6 tests) 23ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">groupService.test.js</span> <span class="dim">(6 tests) 35ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">reviewService.test.js</span> <span class="dim">(5 tests) 23ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">scheduleService.test.js</span> <span class="dim">(5 tests) 21ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">scheduleFeasibility.test.js</span> <span class="dim">(4 tests) 10ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/schedule/</span><span class="white">scheduleLayout.test.js</span> <span class="dim">(4 tests) 11ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/hooks/</span><span class="white">useCopilotChat.unitsLoaded.test.jsx</span> <span class="dim">(4 tests) 103ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">timetableGeneration.integration.test.js</span> <span class="dim">(4 tests | 1 skipped) 45ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">simulatedExtraction.test.js</span> <span class="dim">(3 tests) 13ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">adminService.test.js</span> <span class="dim">(3 tests) 16ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/schedule/</span><span class="white">ScheduleBlock.test.jsx</span> <span class="dim">(3 tests) 312ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/layout/</span><span class="white">Header.resetLocalData.test.jsx</span> <span class="dim">(3 tests) 174ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">aiProxy.test.js</span> <span class="dim">(2 tests) 20ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/services/test/</span><span class="white">localData.test.js</span> <span class="dim">(2 tests) 11ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/pages/</span><span class="white">Home.test.jsx</span> <span class="dim">(2 tests) 432ms</span>',
+      ' <span class="green">✓</span> <span class="white">src/App.test.jsx</span> <span class="dim">(1 test) 111ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/layout/</span><span class="white">Header.test.jsx</span> <span class="dim">(5 tests) 926ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/layout/</span><span class="white">StudentCopilot.test.jsx</span> <span class="dim">(6 tests) 944ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/layout/auth/</span><span class="white">SignInForm.test.jsx</span> <span class="dim">(6 tests) 845ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/layout/auth/</span><span class="white">SignUpForm.test.jsx</span> <span class="dim">(6 tests) 1118ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/schedule/</span><span class="white">CurricularUnitSelectorModal.test.jsx</span> <span class="dim">(12 tests) 1438ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/pages/</span><span class="white">Home.integration.test.jsx</span> <span class="dim">(9 tests) 3671ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/components/layout/</span><span class="white">StudentCopilot.chat.test.jsx</span> <span class="dim">(23 tests) 4452ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/mocks/</span><span class="white">mockServer.test.js</span> <span class="dim">(47 tests) 509ms</span>',
+      ' <span class="green">✓</span> <span class="dim">src/pages/</span><span class="white">Home.generate.test.jsx</span> <span class="dim">(36 tests) 10709ms</span>',
+      ' <span class="yellow">↓</span> <span class="dim">src/services/test/</span><span class="white">aiService.integration.test.js</span> <span class="dim">(2 tests | 2 skipped)</span>',
+      ' <span class="yellow">↓</span> <span class="dim">src/pages/</span><span class="white">Home.ai.test.jsx</span> <span class="dim">(3 tests | 3 skipped)</span>'
+    ];
+
+    window.runTestAutomation = async function() {
+      const container = document.getElementById('output');
+      await sleep(700);
+      await typeText('cmd1', 'npm test -- --run', 45);
+      await sleep(400);
+      document.getElementById('cursor1').style.display = 'none';
+
+      const out1 = document.getElementById('output1');
+      out1.style.display = 'block';
+      out1.innerHTML = `<span class="dim">&gt; gps2627_g35@0.0.0 test</span>\n<span class="dim">&gt; vitest --run</span>\n\n <span class="cyan">RUN</span>  <span class="dim">v4.1.12 C:/Users/RaptorD/Documents/GitHub/GPS/gps2627_g35</span>\n\n`;
+
+      for (let i = 0; i < testSuiteLines.length; i++) {
+        out1.innerHTML += testSuiteLines[i] + '\n';
+        container.scrollTop = container.scrollHeight;
+        await sleep(65);
+      }
+
+      await sleep(250);
+      out1.innerHTML += `
+ <span class="green bold">Test Files</span>  <span class="green bold">33 passed</span> <span class="dim">|</span> <span class="yellow bold">2 skipped</span> <span class="dim">(35)</span>
+      <span class="green bold">Tests</span>  <span class="green bold">320 passed</span> <span class="dim">|</span> <span class="yellow bold">6 skipped</span> <span class="dim">(326)</span>
+   <span class="dim">Start at</span>  <span class="dim">23:29:26</span>
+   <span class="dim">Duration</span>  <span class="dim">16.49s (transform 8.03s, setup 27.79s, import 14.11s, tests 26.31s, environment 112.41s)</span>`;
+      container.scrollTop = container.scrollHeight;
+
+      await sleep(3200);
+
+      const line2 = document.getElementById('line2');
+      line2.style.display = 'block';
+      container.scrollTop = container.scrollHeight;
+      await sleep(600);
+      await typeText('cmd2', 'npm run lint', 48);
+      await sleep(450);
+      document.getElementById('cursor2').style.display = 'none';
+
+      const out2 = document.getElementById('output2');
+      out2.style.display = 'block';
+      out2.innerHTML = `<span class="dim">&gt; gps2627_g35@0.0.0 lint</span>\n<span class="dim">&gt; eslint .</span>\n`;
+      container.scrollTop = container.scrollHeight;
+      await sleep(650);
+      out2.innerHTML += `\n<span class="green bold">✔ 0 errors, 0 warnings — Definition of Done (DoD) verificada com sucesso.</span>`;
+
+      const line3 = document.getElementById('line3');
+      line3.style.display = 'block';
+      container.scrollTop = container.scrollHeight;
+    };
+  </script>
+</body>
+</html>

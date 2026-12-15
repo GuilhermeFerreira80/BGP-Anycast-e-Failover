@@ -5,6 +5,27 @@
 
 ---
 
+### 2026-12-14 00:25 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** Endpoint `/static/cache-demo.txt` (`max-age=1, s-maxage=3600`) para demonstração visual `MISS → HIT` no browser
+- **Objetivo:** Permitir demonstrar `MISS` no 1.º clique e `HIT` (com `Age` crescente) nos cliques seguintes diretamente no browser (`app/service/static/index.html`) sem interferência da cache local do Chrome (`max-age=1` para browser, `s-maxage=3600` para HAProxy RAM), mantendo `/static/teste.txt` intacto conforme o contrato.
+- **Ficheiros alterados:** `app/service/main.py`, `app/service/static/index.html`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Validado ao vivo: 1.º pedido `MISS` (`edge-a`), 2.º pedido após 2 s `HIT` (`age: 2`, `edge-a`); botão `Nova Chave (forçar MISS)` adicionado para repetir a demonstração em direto.
+- **Próximo passo:** Gravar ou apresentar a Exp. 1 com `MISS → HIT` visíveis lado a lado na tabela do browser.
+
+### 2026-12-13 20:56 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** Script guiado `scripts/rede/demo_visual.sh` (`reset|1|2|3`) + correção `cache: default` em `/static/index.html`
+- **Objetivo:** Criar script interativo `scripts/rede/demo_visual.sh` com opção `reset` (limpa tudo e sobe os 21 contentores de raiz) e 3 demonstrações visuais guiadas no browser (Exp. 1 Cache `MISS->HIT` vs Estado Global a 60 ms; Exp. 2 Failover silencioso BGP+BFD ~1,6 s + CockroachDB; Exp. 3 Failover aplicacional `HAProxy 503` + `hc-on` ~11 s + recuperação automática B→A).
+- **Ficheiros alterados:** `scripts/rede/demo_visual.sh`, `app/service/static/index.html`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Sintaxe bash validada (`bash -n`); fluxo `MISS->HIT` confirmado no HAProxy após `cache: default`.
+- **Próximo passo:** Executar `./scripts/rede/demo_visual.sh reset` seguido de `1`, `2` e `3` para gravar/demonstrar na apresentação.
+
+### 2026-12-13 19:15 — [guilherme] — Guilherme Ferreira (com Antigravity)
+- **Tarefa (ID do plano):** Interface visual estática do cliente Anycast + túnel `socat` + `hc-on`/`hc-off` + atualização do relatório
+- **Objetivo:** Criar uma interface web estática (`app/service/static/index.html`) que apresenta em tempo real os cabeçalhos HTTP reais (`X-Zone`, `X-Edge-Node`, `X-App-Node`, `X-Cache-Status`, `Server-Timing`), RTT medido no cliente, carrinho *stateful* (`SESSIONID`) e auto-poll de 1 s para observar *failover* no browser; configurar túnel TCP `socat` em `client-a` (`127.0.0.1:18081`) e `client-b` (`127.0.0.1:18082`) para `192.168.100.1:80` (atravessando BGP Anycast real); adicionar `hc-on`/`hc-off` ao `scripts/rede/integracao_rede.sh`; documentar no Capítulo 6 e atualizar `DD-2627-Proj-Grp04-Overleaf.zip`.
+- **Ficheiros alterados:** `app/service/static/index.html`, `gns3/client/Dockerfile`, `gns3/client/entrypoint.sh`, `gns3/docker-compose.integrado.yml`, `scripts/rede/integracao_rede.sh`, `relatorio/Capitulos/capitulo6.tex`, `DD-2627-Proj-Grp04-Overleaf.zip`, `logs/guilherme/WORKLOG.md`, `logs/guilherme/REGISTO_IA.md`.
+- **Validação / Resultado:** Reconstrução Docker concluída; `127.0.0.1:18081` serviu `/static/index.html` (`200 OK`, `edge-a`, `zone: A`), `/static/teste.txt` confirmou `MISS -> HIT` (`age: 0`), `127.0.0.1:18082` respondeu `edge-b`/`app-b2` (`zone: B`), `./scripts/edge/test_integracao_edge.sh` devolveu `12 PASS | 0 FAIL` e `hc-on`/`hc-off` validados em ambas as zonas.
+- **Próximo passo:** Demonstração ao vivo no browser (`18081`/`18082` + painéis HAProxy `18404`/`18405` + CockroachDB `8080`) e compilação final no Overleaf.
+
 ### 2026-12-13 14:25 — [guilherme] — Guilherme Ferreira (com Antigravity)
 - **Tarefa (ID do plano):** Validação Proxmox VE + Apresentação final com vídeos + atualização do relatório
 - **Objetivo:** Provisionar VM `106100 (DD-Grp04-GlobalCDN)` no Proxmox VE (`pve-laceds3`, `PoolTeam06`, *Linked Clone* de `200010`, 4 vCPU, 6 GB RAM, `vmbr61`, disco 28,5 GiB), correr os 21 contentores das 3 camadas (`12 PASS | 0 FAIL`), gravar e cortar 2 vídeos curtos H.264 `+faststart` (Demo 1 BGP+BFD 33 s e Demo 2 Exp. 6.1 30 s), embuti-los no PowerPoint (`DD-2627-Grp04-Apresentacao-Final.pptx`, 22 slides), atualizar o guião de apresentação (`.md` + `.pdf`), atualizar Caps. 2, 6 e Anexo A com a validação PVE e regenerar `DD-2627-Proj-Grp04-Overleaf.zip`.
