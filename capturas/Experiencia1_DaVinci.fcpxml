@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.9">
+  <resources>
+    <format id="r1" name="FFVideoFormat1080p30" frameDuration="100/3000s" width="1920" height="1080" colorSpace="1-1-1 (Rec. 709)"/>
+    <asset id="r2" name="Experiencia1" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/Experiencia1.mp4" start="0s" duration="329100/3000s" hasVideo="1" format="r1" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"/>
+    <asset id="r3" name="e1_box_hit" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e1_box_hit.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r4" name="e1_box_rtt" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e1_box_rtt.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r5" name="e1_box_log" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e1_box_log.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r6" name="e1_title_1" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e1_title_1.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r7" name="e1_box_cart" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e1_box_cart.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r8" name="e1_title_2" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e1_title_2.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r9" name="e1_box_zoom_tab" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e1_box_zoom_tab.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r10" name="e1_title_3" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e1_title_3.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+  </resources>
+  <library>
+    <event name="Experiencia1_Editavel">
+      <project name="Experiencia1_Editavel">
+        <sequence format="r1" duration="88500/3000s" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">
+          <spine>
+            <asset-clip name="Exp1_1_Cache_HIT_vs_Whoami" ref="r2" offset="0/3000s" start="36000/3000s" duration="42000/3000s" format="r1">
+              <video name="Caixa_Card_HIT" lane="1" ref="r3" offset="42000/3000s" start="0s" duration="25500/3000s" format="r1"/>
+              <video name="Caixa_Card_RTT" lane="2" ref="r4" offset="42000/3000s" start="0s" duration="34500/3000s" format="r1"/>
+              <video name="Caixa_Tabela_Log" lane="3" ref="r5" offset="45000/3000s" start="0s" duration="31500/3000s" format="r1"/>
+              <video name="Titulo_Exp1_1" lane="4" ref="r6" offset="36600/3000s" start="0s" duration="40500/3000s" format="r1"/>
+            </asset-clip>
+            <asset-clip name="Exp1_2_POST_Stateful_Raft" ref="r2" offset="42000/3000s" start="96000/3000s" duration="33000/3000s" format="r1">
+              <video name="Caixa_Carrinho" lane="1" ref="r7" offset="99000/3000s" start="0s" duration="28500/3000s" format="r1"/>
+              <video name="Caixa_Tabela_POST" lane="2" ref="r5" offset="102000/3000s" start="0s" duration="25500/3000s" format="r1"/>
+              <video name="Titulo_Exp1_2" lane="3" ref="r8" offset="96600/3000s" start="0s" duration="31500/3000s" format="r1"/>
+            </asset-clip>
+            <asset-clip name="Exp1_3_ZOOM_3_Patamares" ref="r2" offset="75000/3000s" start="126000/3000s" duration="13500/3000s" format="r1">
+              <adjust-transform position="-29.63 -9.26" scale="2.000 2.000"/>
+              <video name="Caixa_Zoom_Tabela" lane="1" ref="r9" offset="126300/3000s" start="0s" duration="12900/3000s" format="r1"/>
+              <video name="Titulo_Exp1_3" lane="2" ref="r10" offset="126300/3000s" start="0s" duration="12900/3000s" format="r1"/>
+            </asset-clip>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>
