@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.9">
+  <resources>
+    <format id="r1" name="FFVideoFormat1080p30" frameDuration="100/3000s" width="1920" height="1080" colorSpace="1-1-1 (Rec. 709)"/>
+    <asset id="r2" name="Experiencia3" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/Experiencia3.mp4" start="0s" duration="362900/3000s" hasVideo="1" format="r1" hasAudio="1" audioSources="1" audioChannels="2" audioRate="48000"/>
+    <asset id="r3" name="e3_box_pill_a" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_pill_a.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r4" name="e3_box_cart" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_cart.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r5" name="e3_title_1" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_title_1.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r6" name="e3_box_503" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_503.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r7" name="e3_box_banner_ab" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_banner_ab.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r8" name="e3_box_item3" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_item3.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r9" name="e3_title_2" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_title_2.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r10" name="e3_box_hap_down" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_hap_down.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r11" name="e3_title_3" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_title_3.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r12" name="e3_box_hap_up" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_hap_up.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r13" name="e3_title_4" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_title_4.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r14" name="e3_box_banner_ba" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_banner_ba.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r15" name="e3_box_pill_a_ret" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_box_pill_a_ret.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+    <asset id="r16" name="e3_title_5" src="file://localhost/C:/Users/guist/Desktop/MINE/FACULDADE/3%C2%BAANO/DD/ProjetoAuto/capturas/davinci_overlays/e3_title_5.png" start="0s" duration="0s" hasVideo="1" format="r1"/>
+  </resources>
+  <library>
+    <event name="Experiencia3_Editavel">
+      <project name="Experiencia3_Editavel">
+        <sequence format="r1" duration="144000/3000s" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">
+          <spine>
+            <asset-clip name="Exp3_1_Normal_ZonaA" ref="r2" offset="0/3000s" start="15000/3000s" duration="27000/3000s" format="r1">
+              <video name="Caixa_ZonaA_Pill" lane="1" ref="r3" offset="18000/3000s" start="0s" duration="22500/3000s" format="r1"/>
+              <video name="Caixa_Carrinho_3" lane="2" ref="r4" offset="18000/3000s" start="0s" duration="22500/3000s" format="r1"/>
+              <video name="Titulo_Exp3_1" lane="3" ref="r5" offset="15600/3000s" start="0s" duration="25500/3000s" format="r1"/>
+            </asset-clip>
+            <asset-clip name="Exp3_2_Queda_503_Failover" ref="r2" offset="27000/3000s" start="93000/3000s" duration="57000/3000s" format="r1">
+              <video name="Caixa_Erros_503" lane="1" ref="r6" offset="105000/3000s" start="0s" duration="25500/3000s" format="r1"/>
+              <video name="Caixa_Banner_A_B" lane="1" ref="r7" offset="130500/3000s" start="0s" duration="18000/3000s" format="r1"/>
+              <video name="Caixa_Item_3" lane="2" ref="r8" offset="132000/3000s" start="0s" duration="16500/3000s" format="r1"/>
+              <video name="Titulo_Exp3_2" lane="3" ref="r9" offset="93600/3000s" start="0s" duration="55500/3000s" format="r1"/>
+            </asset-clip>
+            <asset-clip name="Exp3_3_ZOOM_HAProxy_DOWN" ref="r2" offset="84000/3000s" start="166500/3000s" duration="16500/3000s" format="r1">
+              <adjust-transform position="-58.02 25.31" scale="1.667 1.667"/>
+              <video name="Caixa_HAProxy_DOWN" lane="1" ref="r10" offset="167100/3000s" start="0s" duration="15300/3000s" format="r1"/>
+              <video name="Titulo_Exp3_3" lane="2" ref="r11" offset="167100/3000s" start="0s" duration="15300/3000s" format="r1"/>
+            </asset-clip>
+            <asset-clip name="Exp3_4_ZOOM_HAProxy_UP" ref="r2" offset="100500/3000s" start="286500/3000s" duration="13500/3000s" format="r1">
+              <adjust-transform position="-58.02 25.31" scale="1.667 1.667"/>
+              <video name="Caixa_HAProxy_UP" lane="1" ref="r12" offset="287100/3000s" start="0s" duration="12300/3000s" format="r1"/>
+              <video name="Titulo_Exp3_4" lane="2" ref="r13" offset="287100/3000s" start="0s" duration="12300/3000s" format="r1"/>
+            </asset-clip>
+            <asset-clip name="Exp3_5_Retorno_B_A" ref="r2" offset="114000/3000s" start="315000/3000s" duration="30000/3000s" format="r1">
+              <video name="Caixa_Banner_B_A" lane="1" ref="r14" offset="316500/3000s" start="0s" duration="27000/3000s" format="r1"/>
+              <video name="Caixa_Pill_A_Ret" lane="2" ref="r15" offset="316500/3000s" start="0s" duration="27000/3000s" format="r1"/>
+              <video name="Titulo_Exp3_5" lane="3" ref="r16" offset="315600/3000s" start="0s" duration="28500/3000s" format="r1"/>
+            </asset-clip>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>

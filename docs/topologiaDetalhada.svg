@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1477.0869999999995 1924.8999999999999" width="1477.0869999999995" height="1924.8999999999999" style="--bg:#18181B;--fg:#F4F4F5;--line:#71717A;--muted:#A1A1AA;--surface:#27272A;--border:#3F3F46;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="CLI" data-label="Clientes (Browsers -&gt; Túnel socat -&gt; VIP Anycast 192.168.100.1)">
+  <rect x="485.22549999999984" y="40" width="714.4699999999998" height="96.9" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="485.22549999999984" y="40" width="714.4699999999998" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="497.22549999999984" y="54" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Clientes (Browsers -&gt; Túnel socat -&gt; VIP Anycast 192.168.100.1)</text>
+</g>
+<g class="subgraph" data-id="NET" data-label="Camada 1 — Hierarquia Internet eBGP (FRRouting 10.3.1, TCP 179)">
+  <rect x="407.4205" y="265.20000000000005" width="862.6699999999994" height="403.29999999999995" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="407.4205" y="265.20000000000005" width="862.6699999999994" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="419.4205" y="279.20000000000005" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Camada 1 — Hierarquia Internet eBGP (FRRouting 10.3.1, TCP 179)</text>
+</g>
+<g class="subgraph" data-id="ZA" data-label="Zona A — grp04-zona-a (172.16.1.0/24, GW 172.16.1.1) — Minoria BD 1/3">
+  <rect x="40" y="796.8" width="862.5149999999996" height="403.29999999999995" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="796.8" width="862.5149999999996" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="52" y="810.8" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Zona A — grp04-zona-a (172.16.1.0/24, GW 172.16.1.1) — Minoria BD 1/3</text>
+</g>
+<g class="subgraph" data-id="ZB" data-label="Zona B — grp04-zona-b (172.16.2.0/24, GW 172.16.2.1) — Maioria BD 2/3 + Leaseholder">
+  <rect x="512.4429999999999" y="1328.3999999999999" width="924.6439999999996" height="556.5" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="512.4429999999999" y="1328.3999999999999" width="924.6439999999996" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="524.4429999999999" y="1342.3999999999999" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">Zona B — grp04-zona-b (172.16.2.0/24, GW 172.16.2.1) — Maioria BD 2/3 + Leaseholder</text>
+</g>
+<polyline class="edge" data-from="CA" data-to="ISPA" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="10.10.1.0/24" points="659.2854999999997,120.9 659.2854999999997,178.9 575.1063333333332,178.9 575.1063333333332,462.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="CB" data-to="ISPB" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="10.10.2.0/24" points="1014.5204999999996,120.9 1014.5204999999996,178.9 1098.6996666666662,178.9 1098.6996666666662,462.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="EA" data-to="HA_A" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="Rota estática VIP -&gt; .1.10 + healthcheck_bgp.sh (/health)" points="620.7534999999998,652.5 620.7534999999998,710.5 607.8269999999998,710.5 607.8269999999997,840.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="EB" data-to="HA_B" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="Rota estática VIP -&gt; .2.10 + healthcheck_bgp.sh (/health)" points="1050.0884999999996,652.5 1050.0884999999994,1242.1 1063.0149999999996,1242.1 1063.0149999999996,1310.3999999999999 1142.3989999999994,1310.3999999999999 1142.3989999999994,1372.3999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="DBA1" data-to="DBB1" data-style="dotted" data-arrow-start="true" data-arrow-end="true" data-label="Replicação Raft (atravessa frr-edge-a -&gt; frr-tier1 60ms -&gt; frr-edge-b)" points="607.8269999999998,1184.1 607.8269999999998,1310.3999999999999 528.4429999999999,1310.3999999999999 528.4429999999998,1642.7999999999997 919.6762499999995,1642.7999999999997 919.6762499999995,1678.7999999999997" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="T1" data-to="ISPA" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="10.0.1.0/29 (eBGP + netem)" points="766.3148333333331,346.1 766.3148333333331,358.1 697.3416666666665,358.1 697.3416666666665,426.40000000000003 666.4006666666664,426.40000000000003 666.4006666666664,462.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="T1" data-to="ISPB" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="10.0.2.0/29 (eBGP + netem)" points="908.4911666666665,346.1 908.4911666666665,358.1 974.000333333333,358.1 974.000333333333,426.40000000000003 1001.477333333333,426.40000000000003 1001.477333333333,462.40000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="ISPA" data-to="EA" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="10.1.1.0/29 (eBGP + BFD 300ms x3 UDP 3784) — CORTE EXP. 2" points="620.7534999999998,499.30000000000007 620.7534999999998,615.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="ISPB" data-to="EB" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="10.2.1.0/29 (eBGP + BFD 300ms x3 UDP 3784)" points="1050.0884999999996,499.30000000000007 1050.0884999999996,615.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<polyline class="edge" data-from="HA_A" data-to="APPA1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s" points="682.0026666666663,877.6999999999999 682.0026666666663,889.6999999999999 750.2229999999997,889.6999999999999 750.2229999999997,994" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="HA_A" data-to="APPA2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s" points="533.6513333333331,877.6999999999999 533.6513333333331,889.6999999999999 465.43099999999976,889.6999999999999 465.43099999999976,994" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="APPA1" data-to="DBA1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="SQL 26257" points="750.2229999999997,1030.8999999999999 750.2229999999997,1111.1999999999998 651.2511666666664,1111.1999999999998 651.2511666666664,1147.1999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="APPA2" data-to="DBA1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="SQL 26257" points="465.43099999999976,1030.8999999999999 465.4309999999997,1111.1999999999998 564.4028333333331,1111.1999999999998 564.4028333333331,1147.1999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="HA_B" data-to="APPB1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s" points="1067.482333333333,1409.3 1067.482333333333,1421.3 1000.0029999999996,1421.3 1000.0029999999996,1525.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="HA_B" data-to="APPB2" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s" points="1217.3156666666664,1409.3 1217.3156666666664,1421.3 1284.7949999999996,1421.3 1284.7949999999996,1525.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="APPB1" data-to="DBB1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="SQL 26257" points="1000.0029999999996,1562.4999999999998 1000.0029999999996,1678.7999999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="APPB2" data-to="DBB1" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="SQL 26257" points="1284.7949999999996,1562.4999999999998 1284.7949999999996,1642.7999999999997 1080.3297499999994,1642.7999999999997 1080.3297499999994,1678.7999999999997" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="DBB1" data-to="DBB2" data-style="solid" data-arrow-start="true" data-arrow-end="true" data-label="Quórum Local 2/3" points="1000.0029999999996,1715.6999999999998 1000.0029999999996,1831.9999999999998" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" marker-start="url(#arrowhead-start)" />
+<g class="edge-label" data-from="CA" data-to="ISPA" data-label="10.10.1.0/24">
+  <rect x="542.6063333333332" y="185.9" width="64.576" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="574.8943333333332" y="201.05" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">10.10.1.0/24</text>
+</g>
+<g class="edge-label" data-from="CB" data-to="ISPB" data-label="10.10.2.0/24">
+  <rect x="1064.1996666666664" y="185.9" width="68.14" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1098.2696666666664" y="201.05" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">10.10.2.0/24</text>
+</g>
+<g class="edge-label" data-from="EA" data-to="HA_A" data-label="Rota estática VIP -&gt; .1.10 + healthcheck_bgp.sh (/health)">
+  <rect x="473.32699999999966" y="717.5" width="268.912" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="607.7829999999997" y="732.65" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Rota estática VIP -&gt; .1.10 + healthcheck_bgp.sh (/health)</text>
+</g>
+<g class="edge-label" data-from="EB" data-to="HA_B" data-label="Rota estática VIP -&gt; .2.10 + healthcheck_bgp.sh (/health)">
+  <rect x="926.5149999999998" y="1249.1" width="272.47599999999994" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1062.7529999999997" y="1264.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Rota estática VIP -&gt; .2.10 + healthcheck_bgp.sh (/health)</text>
+</g>
+<g class="edge-label" data-from="DBA1" data-to="DBB1" data-label="Replicação Raft (atravessa frr-edge-a -&gt; frr-tier1 60ms -&gt; frr-edge-b)">
+  <rect x="443.32699999999977" y="1249.1" width="328.3119999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="607.4829999999997" y="1264.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Replicação Raft (atravessa frr-edge-a -&gt; frr-tier1 60ms -&gt; frr-edge-b)</text>
+</g>
+<g class="edge-label" data-from="T1" data-to="ISPA" data-label="10.0.1.0/29 (eBGP + netem)">
+  <rect x="629.8416666666665" y="389.1000000000001" width="134.074" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="696.8786666666665" y="404.25000000000006" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">10.0.1.0/29 (eBGP + netem)</text>
+</g>
+<g class="edge-label" data-from="T1" data-to="ISPB" data-label="10.0.2.0/29 (eBGP + netem)">
+  <rect x="905.000333333333" y="389.1000000000001" width="137.638" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="973.8193333333329" y="404.25000000000006" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">10.0.2.0/29 (eBGP + netem)</text>
+</g>
+<g class="edge-label" data-from="ISPA" data-to="EA" data-label="10.1.1.0/29 (eBGP + BFD 300ms x3 UDP 3784) — CORTE EXP. 2">
+  <rect x="471.2534999999999" y="542.3000000000001" width="298.0180000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="620.2624999999999" y="557.45" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">10.1.1.0/29 (eBGP + BFD 300ms x3 UDP 3784) — CORTE EXP. 2</text>
+</g>
+<g class="edge-label" data-from="ISPB" data-to="EB" data-label="10.2.1.0/29 (eBGP + BFD 300ms x3 UDP 3784)">
+  <rect x="938.0884999999996" y="542.3000000000001" width="223.17399999999998" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1049.6754999999996" y="557.45" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">10.2.1.0/29 (eBGP + BFD 300ms x3 UDP 3784)</text>
+</g>
+<g class="edge-label" data-from="HA_A" data-to="APPA1" data-label="bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s">
+  <rect x="609.7229999999997" y="920.6999999999999" width="280.7919999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="750.1189999999997" y="935.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s</text>
+</g>
+<g class="edge-label" data-from="HA_A" data-to="APPA2" data-label="bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s">
+  <rect x="324.93099999999976" y="920.6999999999999" width="280.7919999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="465.3269999999997" y="935.8499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s</text>
+</g>
+<g class="edge-label" data-from="APPA1" data-to="DBA1" data-label="SQL 26257">
+  <rect x="714.7229999999997" y="1073.8999999999999" width="70.51599999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="749.9809999999998" y="1089.05" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">SQL 26257</text>
+</g>
+<g class="edge-label" data-from="APPA2" data-to="DBA1" data-label="SQL 26257">
+  <rect x="429.9309999999997" y="1073.8999999999999" width="70.51599999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="465.1889999999997" y="1089.05" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">SQL 26257</text>
+</g>
+<g class="edge-label" data-from="HA_B" data-to="APPB1" data-label="bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s">
+  <rect x="859.5029999999996" y="1452.2999999999997" width="280.7919999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="999.8989999999995" y="1467.4499999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s</text>
+</g>
+<g class="edge-label" data-from="HA_B" data-to="APPB2" data-label="bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s">
+  <rect x="1144.2949999999994" y="1452.2999999999997" width="280.7919999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1284.6909999999993" y="1467.4499999999998" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">bk_app (SERVERID) + bk_static (64MB RAM) + /health 2s</text>
+</g>
+<g class="edge-label" data-from="APPB1" data-to="DBB1" data-label="SQL 26257">
+  <rect x="964.5029999999995" y="1605.4999999999998" width="70.51599999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="999.7609999999995" y="1620.6499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">SQL 26257</text>
+</g>
+<g class="edge-label" data-from="APPB2" data-to="DBB1" data-label="SQL 26257">
+  <rect x="1249.2949999999994" y="1605.4999999999998" width="70.51599999999999" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1284.5529999999994" y="1620.6499999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">SQL 26257</text>
+</g>
+<g class="edge-label" data-from="DBB1" data-to="DBB2" data-label="Quórum Local 2/3">
+  <rect x="949.5029999999997" y="1758.6999999999998" width="100.21600000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="999.6109999999996" y="1773.85" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">Quórum Local 2/3</text>
+</g>
+<g class="node" data-id="CA" data-label="client-a | 10.10.1.100/24 (GW .1.1) | Host 127.0.0.1:18081" data-shape="rectangle">
+  <rect x="501.22549999999984" y="84" width="316.1199999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="659.2854999999997" y="102.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">client-a | 10.10.1.100/24 (GW .1.1) | Host 127.0.0.1:18081</text>
+</g>
+<g class="node" data-id="CB" data-label="client-b | 10.10.2.100/24 (GW .2.1) | Host localhost:18082" data-shape="rectangle">
+  <rect x="845.3454999999997" y="84" width="338.3499999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1014.5204999999996" y="102.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">client-b | 10.10.2.100/24 (GW .2.1) | Host localhost:18082</text>
+</g>
+<g class="node" data-id="T1" data-label="frr-tier1 | AS 65000 (Tier-1 Core) | tc netem 30ms/sentido = 60ms RTT" data-shape="rectangle">
+  <rect x="624.1384999999998" y="309.20000000000005" width="426.529" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="837.4029999999998" y="327.65000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">frr-tier1 | AS 65000 (Tier-1 Core) | tc netem 30ms/sentido = 60ms RTT</text>
+</g>
+<g class="node" data-id="ISPA" data-label="frr-isp-a | AS 65001 | 10.0.1.2 / 10.1.1.1 / 10.10.1.1" data-shape="rectangle">
+  <rect x="483.81199999999995" y="462.40000000000003" width="273.8829999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="620.7534999999998" y="480.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">frr-isp-a | AS 65001 | 10.0.1.2 / 10.1.1.1 / 10.10.1.1</text>
+</g>
+<g class="node" data-id="ISPB" data-label="frr-isp-b | AS 65002 | 10.0.2.2 / 10.2.1.1 / 10.10.2.1" data-shape="rectangle">
+  <rect x="904.2549999999997" y="462.40000000000003" width="291.6669999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1050.0884999999996" y="480.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">frr-isp-b | AS 65002 | 10.0.2.2 / 10.2.1.1 / 10.10.2.1</text>
+</g>
+<g class="node" data-id="EA" data-label="frr-edge-a | AS 65101 | 10.1.1.2 / 172.16.1.1 | Anuncia 192.168.100.0/24" data-shape="rectangle">
+  <rect x="423.4205" y="615.6" width="394.6659999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="620.7534999999998" y="634.0500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">frr-edge-a | AS 65101 | 10.1.1.2 / 172.16.1.1 | Anuncia 192.168.100.0/24</text>
+</g>
+<g class="node" data-id="EB" data-label="frr-edge-b | AS 65102 | 10.2.1.2 / 172.16.2.1 | Anuncia 192.168.100.0/24" data-shape="rectangle">
+  <rect x="846.0864999999997" y="615.6" width="408.00399999999973" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1050.0884999999996" y="634.0500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">frr-edge-b | AS 65102 | 10.2.1.2 / 172.16.2.1 | Anuncia 192.168.100.0/24</text>
+</g>
+<g class="node" data-id="HA_A" data-label="edge-a | HAProxy 3.0 | 172.16.1.10:80 | VIP lo: 192.168.100.1/32 | Stats :18404" data-shape="rectangle">
+  <rect x="385.2999999999999" y="840.8" width="445.05399999999963" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="607.8269999999998" y="859.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">edge-a | HAProxy 3.0 | 172.16.1.10:80 | VIP lo: 192.168.100.1/32 | Stats :18404</text>
+</g>
+<g class="node" data-id="APPA1" data-label="app-a1 | FastAPI | 172.16.1.21:8000" data-shape="rectangle">
+  <rect x="638.4754999999998" y="994" width="223.49499999999992" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="750.2229999999997" y="1012.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">app-a1 | FastAPI | 172.16.1.21:8000</text>
+</g>
+<g class="node" data-id="APPA2" data-label="app-a2 | FastAPI | 172.16.1.22:8000" data-shape="rectangle">
+  <rect x="349.2374999999998" y="994" width="232.38699999999992" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="465.43099999999976" y="1012.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">app-a2 | FastAPI | 172.16.1.22:8000</text>
+</g>
+<g class="node" data-id="DBA1" data-label="db-a1 | CockroachDB | 172.16.1.31:26257" data-shape="rectangle">
+  <rect x="477.55449999999973" y="1147.1999999999998" width="260.5449999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="607.8269999999997" y="1165.6499999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">db-a1 | CockroachDB | 172.16.1.31:26257</text>
+</g>
+<g class="node" data-id="REDA" data-label="redis-a1 (.1.35) + sentinel-a1 (.1.36) — Exp. 5.1-5.3" data-shape="rectangle">
+  <rect x="56" y="840.8" width="301.2999999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="206.64999999999995" y="859.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">redis-a1 (.1.35) + sentinel-a1 (.1.36) — Exp. 5.1-5.3</text>
+</g>
+<g class="node" data-id="HA_B" data-label="edge-b | HAProxy 3.0 | 172.16.2.10:80 | VIP lo: 192.168.100.1/32 | Stats :18405" data-shape="rectangle">
+  <rect x="917.6489999999998" y="1372.3999999999999" width="449.4999999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1142.3989999999997" y="1390.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">edge-b | HAProxy 3.0 | 172.16.2.10:80 | VIP lo: 192.168.100.1/32 | Stats :18405</text>
+</g>
+<g class="node" data-id="APPB1" data-label="app-b1 | FastAPI | 172.16.2.21:8000" data-shape="rectangle">
+  <rect x="886.0324999999996" y="1525.6" width="227.94099999999995" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1000.0029999999996" y="1544.05" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">app-b1 | FastAPI | 172.16.2.21:8000</text>
+</g>
+<g class="node" data-id="APPB2" data-label="app-b2 | FastAPI | 172.16.2.22:8000" data-shape="rectangle">
+  <rect x="1166.3784999999998" y="1525.6" width="236.8329999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1284.7949999999998" y="1544.05" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">app-b2 | FastAPI | 172.16.2.22:8000</text>
+</g>
+<g class="node" data-id="DBB1" data-label="db-b1 | CockroachDB (UI :8080) | 172.16.2.31:26257" data-shape="rectangle">
+  <rect x="839.3494999999997" y="1678.7999999999997" width="321.3069999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1000.0029999999997" y="1697.2499999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">db-b1 | CockroachDB (UI :8080) | 172.16.2.31:26257</text>
+</g>
+<g class="node" data-id="DBB2" data-label="db-b2 | CockroachDB | 172.16.2.32:26257" data-shape="rectangle">
+  <rect x="863.0614999999997" y="1831.9999999999998" width="273.8829999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1000.0029999999997" y="1850.4499999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">db-b2 | CockroachDB | 172.16.2.32:26257</text>
+</g>
+<g class="node" data-id="REDB" data-label="redis-b1 (.2.35) + sentinel-b1/b2 (.2.36/.37) — Exp. 5.1-5.3" data-shape="rectangle">
+  <rect x="539.4429999999999" y="1372.3999999999999" width="350.20599999999985" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="714.5459999999998" y="1390.85" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">redis-b1 (.2.35) + sentinel-b1/b2 (.2.36/.37) — Exp. 5.1-5.3</text>
+</g>
+</svg>
