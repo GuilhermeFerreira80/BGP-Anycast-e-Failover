@@ -5,6 +5,16 @@
 
 ---
 
+### 2026-12-15 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa:** juntar ao repositório os materiais de estudo e o guião da apresentação v4.
+- **Ficheiros adicionados em `apresentacao/`:**
+  - `DD-2627-Grp04-Guiao-Apresentacao-v4.md` e `.pdf`: guião da v4 por pessoa e por camada, com revisão dos números face ao relatório, ordem recomendada, passagens de palavra e perguntas prováveis;
+  - `DD-2627-Grp04-Guiao-Estudo.md` e `.pdf` (versão para quem parte do zero) e `DD-2627-Grp04-Guiao-Estudo-Detalhado.md` e `.pdf`;
+  - `DD-2627-Grp04-Video-Estudo.mp4` e `.srt`: vídeo de estudo com legendas;
+  - `DD-2627-Grp04-Guiao-Apresentacao-10dez.md` e `.pdf`: guião antigo de 10/12, com outro nome para não substituir o guião existente.
+- **Revisão da v4:** diapositivo 13 indica 6 sessões eBGP, mas a topologia tem 4 (o 6 são mensagens OPEN); diapositivos 2 a 9 sem orador; números dos vídeos diferentes do relatório (0,65 s está abaixo da deteção do BFD).
+- **Sincronização:** merge de `origin/main` (`e0ba825`, v3 e v4 da apresentação); conflito em `Apresentacao-v0.pptx` resolvido a manter a versão do `main`.
+
 ### 2026-12-13 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa:** limpeza da pasta `apresentacao/`.
 - **Alteração:** removido `apresentacao/DD-2627-Grp04-Apresentacao.pptx`, a versão de 20 slides sem vídeos. Passa a existir só `DD-2627-Grp04-Apresentacao-Final.pptx` (22 slides, com as Demos 1 e 2 do Guilherme), mais o guião em MD e PDF, que já corresponde à versão final.

@@ -1,0 +1,1083 @@
+1
+00:00:00,600 --> 00:00:05,753
+Bem-vindo. Este vídeo explica, do zero, o
+projeto do Grupo 04 da unidade curricular
+
+2
+00:00:05,753 --> 00:00:07,740
+de Disponibilidade e Desempenho.
+
+3
+00:00:08,090 --> 00:00:12,197
+A ideia é que qualquer um de nós, mesmo sem
+ter feito as outras camadas, perceba o
+
+4
+00:00:12,197 --> 00:00:15,103
+sistema completo e consiga responder na defesa
+individual.
+
+5
+00:00:15,453 --> 00:00:19,665
+Primeiro vemos os conceitos base, depois o
+laboratório que construímos, e por fim os
+
+6
+00:00:19,665 --> 00:00:21,420
+resultados e o que eles significam.
+
+7
+00:00:22,920 --> 00:00:24,685
+O vídeo tem cinco partes.
+
+8
+00:00:25,035 --> 00:00:29,690
+Depois de apresentarmos o problema, vemos cada
+uma das três camadas: a rede, com o
+
+9
+00:00:29,690 --> 00:00:33,777
+BGP, a edge, com o HAProxy, e o estado, com a
+base de dados distribuída.
+
+10
+00:00:34,127 --> 00:00:36,623
+Para cada camada explicamos primeiro a teoria.
+
+11
+00:00:36,973 --> 00:00:41,299
+Depois mostramos o laboratório e, no fim, os
+resultados de todas as experiências,
+
+12
+00:00:41,299 --> 00:00:42,848
+incluindo o ensaio integrado.
+
+13
+00:00:43,198 --> 00:00:46,449
+Termina com perguntas de revisão, para
+testares o que aprendeste.
+
+14
+00:00:47,949 --> 00:00:51,710
+Imagina uma loja online servida a partir de
+dois centros de dados, a que chamamos
+
+15
+00:00:51,710 --> 00:00:52,453
+Zona A e Zona B.
+
+16
+00:00:52,803 --> 00:00:56,614
+Se a Zona A falhar, queremos que os clientes
+passem para a Zona B sem darem por
+
+17
+00:00:56,614 --> 00:00:56,855
+isso.
+
+18
+00:00:57,205 --> 00:00:59,109
+Isto levanta três perguntas.
+
+19
+00:00:59,459 --> 00:01:02,002
+Como é que a rede manda os clientes para a
+zona que sobrevive?
+
+20
+00:01:02,352 --> 00:01:05,893
+Como é que o servidor da frente continua a
+responder depressa e a manter as sessões?
+
+21
+00:01:06,243 --> 00:01:09,923
+E como é que o carrinho de compras, que é o
+estado do utilizador, não se perde?
+
+22
+00:01:10,273 --> 00:01:14,375
+Disponibilidade é a fração do tempo em que o
+serviço responde. Desempenho é a
+
+23
+00:01:14,375 --> 00:01:15,707
+rapidez com que responde.
+
+24
+00:01:16,057 --> 00:01:20,167
+O projeto mede as duas coisas, sobretudo o
+tempo de interrupção quando há uma falha.
+
+25
+00:01:21,667 --> 00:01:23,873
+Antes do BGP, um pouco de base.
+
+26
+00:01:24,223 --> 00:01:30,631
+Cada máquina tem um endereço IP, por exemplo
+192.168.100.1.
+
+27
+00:01:30,981 --> 00:01:39,955
+Um prefixo, como 192.168.100.0/24, representa
+um bloco de endereços: os primeiros 24
+
+28
+00:01:39,955 --> 00:01:41,558
+bits são fixos.
+
+29
+00:01:41,908 --> 00:01:46,388
+Os routers encaminham os pacotes salto a
+salto. Cada router tem uma tabela de rotas
+
+30
+00:01:46,388 --> 00:01:49,141
+que diz, para cada prefixo, qual é o próximo
+salto.
+
+31
+00:01:49,491 --> 00:01:54,356
+A pergunta é como é que os routers aprendem
+essas rotas. Entre organizações, na
+
+32
+00:01:54,356 --> 00:01:55,772
+Internet, usa-se o BGP.
+
+33
+00:01:57,272 --> 00:02:01,929
+A Internet é feita de sistemas autónomos, cada
+um com um número. No nosso
+
+34
+00:02:01,929 --> 00:02:04,099
+laboratório o tier-1 é o AS 65000.
+
+35
+00:02:04,449 --> 00:02:08,914
+O BGP é o protocolo com que estes sistemas
+trocam rotas. Um router anuncia aos
+
+36
+00:02:08,914 --> 00:02:11,090
+vizinhos que sabe chegar a um prefixo.
+
+37
+00:02:11,440 --> 00:02:15,978
+Cada anúncio leva o AS-path, a lista de
+sistemas autónomos por onde passou. Com
+
+38
+00:02:15,978 --> 00:02:20,345
+vários caminhos para o mesmo prefixo, o router
+escolhe um, por regras como a
+
+39
+00:02:20,345 --> 00:02:22,643
+local-preference e o AS-path mais curto.
+
+40
+00:02:22,993 --> 00:02:27,684
+As sessões BGP correm sobre TCP, na porta 179.
+Quando um prefixo deixa de estar
+
+41
+00:02:27,684 --> 00:02:32,316
+disponível, o router envia uma retirada, e os
+vizinhos procuram outro caminho.
+
+42
+00:02:32,666 --> 00:02:37,419
+Ponto importante: o BGP não mede a latência.
+Escolhe por política e pelo comprimento
+
+43
+00:02:37,419 --> 00:02:38,041
+do caminho.
+
+44
+00:02:39,541 --> 00:02:42,757
+Anycast é usar o mesmo endereço em vários
+sítios ao mesmo tempo.
+
+45
+00:02:43,107 --> 00:02:53,310
+No nosso projeto, o prefixo 192.168.100.0/24,
+onde está o VIP 192.168.100.1, é
+
+46
+00:02:53,310 --> 00:02:56,842
+anunciado pelas duas zonas.
+
+47
+00:02:57,192 --> 00:03:01,291
+Cada cliente chega à zona que o BGP considera
+melhor para ele. O cliente da Zona A
+
+48
+00:03:01,291 --> 00:03:03,740
+vai para a Zona A, o da Zona B vai para a Zona
+B.
+
+49
+00:03:04,090 --> 00:03:08,218
+Se a Zona A deixar de anunciar o prefixo, os
+routers convergem e o cliente da Zona A
+
+50
+00:03:08,218 --> 00:03:12,101
+passa a ir para a Zona B. O cliente não muda
+nada, porque o endereço é o mesmo.
+
+51
+00:03:12,451 --> 00:03:16,131
+É assim que funcionam os servidores DNS raiz e
+muitas CDNs.
+
+52
+00:03:17,631 --> 00:03:20,603
+O failover só começa quando a falha é
+detetada.
+
+53
+00:03:20,953 --> 00:03:25,983
+Se a falha é sinalizada, por exemplo quando o
+router fecha a sessão TCP, o BGP reage
+
+54
+00:03:25,983 --> 00:03:26,282
+logo.
+
+55
+00:03:26,632 --> 00:03:30,942
+Mas se um cabo morre em silêncio, o BGP só
+percebe pela falta de mensagens
+
+56
+00:03:30,942 --> 00:03:35,718
+keepalive. Espera até expirar o hold timer,
+que por omissão é de 180 segundos. São
+
+57
+00:03:35,718 --> 00:03:37,174
+três minutos sem serviço.
+
+58
+00:03:37,524 --> 00:03:42,965
+O BFD resolve isto. Os dois routers trocam
+pacotes muito leves, no nosso caso a cada
+
+59
+00:03:42,965 --> 00:03:48,341
+300 milissegundos. Se se perdem três seguidos,
+cerca de 0,9 segundos, o BFD avisa o
+
+60
+00:03:48,341 --> 00:03:49,831
+BGP, que retira a rota.
+
+61
+00:03:50,181 --> 00:03:54,347
+Há também falhas que a rede não vê: a
+aplicação morre, mas os routers continuam
+
+62
+00:03:54,347 --> 00:03:57,669
+vivos. Para essas usámos um health check, que
+veremos à frente.
+
+63
+00:03:59,169 --> 00:04:03,283
+Num único computador tudo está a
+microssegundos. Para simular duas zonas
+distantes
+
+64
+00:04:03,283 --> 00:04:07,145
+usámos o tc netem, uma ferramenta do Linux que
+acrescenta atraso aos pacotes.
+
+65
+00:04:07,495 --> 00:04:12,526
+Medimos sempre em RTT, o tempo de ida e volta.
+Um RTT de 60 milissegundos quer dizer
+
+66
+00:04:12,526 --> 00:04:16,180
+30 milissegundos em cada sentido, aplicados no
+router tier-1.
+
+67
+00:04:16,530 --> 00:04:21,253
+Para confirmar que estes valores são
+realistas, o Rodrigo mediu o RTT real entre
+
+68
+00:04:21,253 --> 00:04:25,504
+duas regiões da Microsoft Azure, Madrid e
+Varsóvia: 42,39 milissegundos.
+
+69
+00:04:25,854 --> 00:04:30,370
+Os nossos 30, 60 e 100 milissegundos estão,
+portanto, na escala certa.
+
+70
+00:04:31,870 --> 00:04:35,507
+Uma CDN é uma rede de servidores perto dos
+utilizadores que responde em nome da
+
+71
+00:04:35,507 --> 00:04:35,829
+origem.
+
+72
+00:04:36,179 --> 00:04:40,236
+Na nossa camada edge, cada zona tem um HAProxy
+a funcionar como reverse proxy:
+
+73
+00:04:40,236 --> 00:04:44,500
+recebe os pedidos dos clientes no VIP e
+reencaminha-os para os nós de aplicação da
+
+74
+00:04:44,500 --> 00:04:44,968
+sua zona.
+
+75
+00:04:45,318 --> 00:04:50,327
+O HAProxy faz três coisas: cache, afinidade de
+sessão e verificação da saúde dos
+
+76
+00:04:50,327 --> 00:04:50,577
+nós.
+
+77
+00:04:50,927 --> 00:04:55,107
+Escolhemos o HAProxy depois de o comparar com
+o Nginx e o Varnish, por ter estas
+
+78
+00:04:55,107 --> 00:04:56,674
+três funções no mesmo produto.
+
+79
+00:04:58,174 --> 00:05:01,808
+Cache é guardar uma cópia da resposta para não
+ir à origem da próxima vez.
+
+80
+00:05:02,158 --> 00:05:06,785
+Se a resposta está em cache, é um HIT. Se não
+está, é um MISS, e o pedido vai à
+
+81
+00:05:06,785 --> 00:05:07,371
+aplicação.
+
+82
+00:05:07,721 --> 00:05:12,352
+O que pode ser guardado, e durante quanto
+tempo, é decidido pelos cabeçalhos HTTP,
+
+83
+00:05:12,352 --> 00:05:13,538
+como o Cache-Control.
+
+84
+00:05:13,888 --> 00:05:20,571
+Na Experiência 4.1, com HIT, o tempo médio
+desceu de 7,06 para 5,11 milissegundos e
+
+85
+00:05:20,571 --> 00:05:25,161
+o débito subiu de 550,90 para 762,34 pedidos
+por segundo.
+
+86
+00:05:25,511 --> 00:05:30,300
+E, nos HIT, a aplicação não recebeu nenhum
+pedido. Numa CDN real, com a origem
+
+87
+00:05:30,300 --> 00:05:32,326
+longe, o ganho seria muito maior.
+
+88
+00:05:33,826 --> 00:05:37,972
+Stickiness, ou afinidade de sessão, é mandar o
+mesmo utilizador sempre para o mesmo
+
+89
+00:05:37,972 --> 00:05:38,122
+nó.
+
+90
+00:05:38,472 --> 00:05:42,636
+O HAProxy põe um cookie chamado SERVERID na
+primeira resposta. Nos pedidos
+
+91
+00:05:42,636 --> 00:05:45,113
+seguintes, lê o cookie e escolhe o mesmo nó.
+
+92
+00:05:45,463 --> 00:05:50,154
+Ao mesmo tempo, verifica a saúde dos nós a
+cada 2 segundos. Se um nó falha duas
+
+93
+00:05:50,154 --> 00:05:52,173
+verificações seguidas, é retirado.
+
+94
+00:05:52,523 --> 00:05:56,997
+Na Experiência 4.2, todos os pedidos de cada
+sessão foram para o mesmo nó. Quando
+
+95
+00:05:56,997 --> 00:06:01,582
+esse nó caiu, os pedidos passaram para o outro
+sem nenhum erro HTTP, com um pico de
+
+96
+00:06:01,582 --> 00:06:03,680
+latência média de 59,11 milissegundos.
+
+97
+00:06:04,030 --> 00:06:09,758
+O HAProxy expõe ainda o endereço /health, que
+responde 200 se houver nós vivos e 503
+
+98
+00:06:09,758 --> 00:06:15,486
+se não houver nenhum. Quando a zona fica sem
+nós, passa a 503 em 4,58 segundos. Este
+
+99
+00:06:15,486 --> 00:06:18,009
+503 é o sinal que liga a edge à rede.
+
+100
+00:06:19,509 --> 00:06:24,319
+A aplicação é uma pequena API de carrinho de
+compras. O utilizador é identificado
+
+101
+00:06:24,319 --> 00:06:26,219
+por um cookie chamado SESSIONID.
+
+102
+00:06:26,569 --> 00:06:30,584
+A aplicação não guarda nada em memória: não
+tem estado. É isso que permite ao
+
+103
+00:06:30,584 --> 00:06:34,963
+HAProxy mandar o pedido para qualquer nó, e à
+rede mandar o cliente para outra zona.
+
+104
+00:06:35,313 --> 00:06:39,297
+O carrinho vive numa base de dados partilhada
+pelas duas zonas, e é aqui que está a
+
+105
+00:06:39,297 --> 00:06:39,969
+parte difícil.
+
+106
+00:06:40,319 --> 00:06:44,401
+Se os dados estão replicados em dois sítios, o
+que acontece quando as zonas deixam
+
+107
+00:06:44,401 --> 00:06:46,890
+de se ver? E quanto custa manter as cópias
+iguais?
+
+108
+00:06:48,390 --> 00:06:50,074
+Há duas formas de replicar.
+
+109
+00:06:50,424 --> 00:06:54,980
+Na replicação assíncrona, o primário confirma
+a escrita ao cliente logo, e só depois
+
+110
+00:06:54,980 --> 00:06:59,266
+a envia para as réplicas. É rápida, mas se o
+primário falhar antes de enviar, a
+
+111
+00:06:59,266 --> 00:07:00,188
+escrita perde-se.
+
+112
+00:07:00,538 --> 00:07:04,871
+Na replicação por consenso, a escrita só é
+confirmada quando outros nós já a têm. É
+
+113
+00:07:04,871 --> 00:07:07,690
+mais lenta, porque espera pela rede, mas não
+se perde.
+
+114
+00:07:08,040 --> 00:07:12,769
+Comparámos um sistema de cada tipo: o Redis
+com Sentinel, que é assíncrono, e o
+
+115
+00:07:12,769 --> 00:07:14,564
+CockroachDB, que usa consenso.
+
+116
+00:07:16,064 --> 00:07:20,003
+O teorema CAP diz que, quando há uma partição
+na rede, um sistema distribuído tem de
+
+117
+00:07:20,003 --> 00:07:22,160
+escolher entre consistência e disponibilidade.
+
+118
+00:07:22,510 --> 00:07:26,881
+Consistência quer dizer que todos veem os
+mesmos dados. Disponibilidade quer dizer
+
+119
+00:07:26,881 --> 00:07:28,907
+que todos os pedidos recebem resposta.
+
+120
+00:07:29,257 --> 00:07:33,248
+O PACELC completa o CAP: se há partição,
+escolhe-se entre disponibilidade e
+
+121
+00:07:33,248 --> 00:07:36,548
+consistência; senão, escolhe-se entre latência
+e consistência.
+
+122
+00:07:36,898 --> 00:07:42,054
+O Redis assíncrono é PA, EL: na partição
+continua disponível, e no dia a dia é
+
+123
+00:07:42,054 --> 00:07:42,517
+rápido.
+
+124
+00:07:42,867 --> 00:07:47,972
+O CockroachDB é PC, EC: na partição prefere a
+consistência, e no dia a dia paga em
+
+125
+00:07:47,972 --> 00:07:48,533
+latência.
+
+126
+00:07:50,033 --> 00:07:54,572
+O CockroachDB usa o algoritmo de consenso
+Raft. Os dados estão divididos em
+
+127
+00:07:54,572 --> 00:07:57,417
+intervalos, e cada intervalo tem três
+réplicas.
+
+128
+00:07:57,767 --> 00:08:01,935
+Uma escrita só é confirmada quando a maioria,
+dois de três nós, a tem.
+
+129
+00:08:02,285 --> 00:08:06,110
+No nosso laboratório há um nó na Zona A e dois
+na Zona B, por isso a maioria está na
+
+130
+00:08:06,110 --> 00:08:06,429
+Zona B.
+
+131
+00:08:06,779 --> 00:08:10,979
+Cada intervalo tem também um leaseholder: o nó
+que coordena as leituras e escritas
+
+132
+00:08:10,979 --> 00:08:15,230
+desse intervalo. Se o cliente está longe do
+leaseholder, cada operação paga viagens
+
+133
+00:08:15,230 --> 00:08:15,742
+pela rede.
+
+134
+00:08:16,092 --> 00:08:20,710
+Por isso fixámos o leaseholder na Zona B,
+junto da maioria. Esta decisão vai ser
+
+135
+00:08:20,710 --> 00:08:22,211
+importante nos resultados.
+
+136
+00:08:23,711 --> 00:08:27,686
+Agora o laboratório completo. Tudo corre em
+contentores Docker, num único
+
+137
+00:08:27,686 --> 00:08:28,285
+computador.
+
+138
+00:08:28,635 --> 00:08:34,245
+Na camada de rede há cinco routers FRRouting:
+o tier-1, dois ISP e um router de edge
+
+139
+00:08:34,245 --> 00:08:35,113
+em cada zona.
+
+140
+00:08:35,463 --> 00:08:40,258
+Em cada zona há um HAProxy com o VIP, dois nós
+de aplicação e nós CockroachDB: um na
+
+141
+00:08:40,258 --> 00:08:41,628
+Zona A e dois na Zona B.
+
+142
+00:08:41,978 --> 00:08:46,649
+Os clientes, client-a e client-b, ficam atrás
+dos ISP. A replicação entre zonas
+
+143
+00:08:46,649 --> 00:08:50,906
+atravessa os cinco routers e o atraso do
+netem, tal como numa rede real.
+
+144
+00:08:52,406 --> 00:08:54,647
+O trabalho foi dividido em cinco fases.
+
+145
+00:08:54,997 --> 00:08:59,576
+Na Fase 0 definimos o plano e o contrato de
+interfaces: endereços, portas, a API e
+
+146
+00:08:59,576 --> 00:09:03,820
+os cabeçalhos. Cada membro tinha a sua branch
+no GitHub e só editava os seus
+
+147
+00:09:03,820 --> 00:09:04,378
+ficheiros.
+
+148
+00:09:04,728 --> 00:09:09,119
+Nas Fases 1 e 2, cada um construiu e mediu a
+sua camada isoladamente, com versões
+
+149
+00:09:09,119 --> 00:09:10,475
+simplificadas das outras.
+
+150
+00:09:10,825 --> 00:09:15,451
+Na Fase 3 juntámos tudo e corremos a
+Experiência 6.1. Na Fase 4 fizemos a revisão
+
+151
+00:09:15,451 --> 00:09:17,222
+cruzada e fechámos o relatório.
+
+152
+00:09:17,572 --> 00:09:22,092
+Todas as medições foram guardadas em ficheiros
+MEDICOES.csv, e todas as experiências
+
+153
+00:09:22,092 --> 00:09:25,966
+têm captura Wireshark, para podermos voltar
+atrás e explicar os números.
+
+154
+00:09:27,466 --> 00:09:30,043
+Vamos aos resultados, começando pela rede.
+
+155
+00:09:30,393 --> 00:09:34,649
+Na Experiência 3.2 cortámos o enlace da Zona A
+e medimos quanto tempo o cliente
+
+156
+00:09:34,649 --> 00:09:37,719
+ficou sem resposta. O gráfico está em escala
+logarítmica.
+
+157
+00:09:38,069 --> 00:09:43,444
+Com a falha sinalizada, a convergência foi de
+0,14 segundos. Numa falha silenciosa
+
+158
+00:09:43,444 --> 00:09:48,623
+com os timers por omissão, foram cerca de 193
+segundos e 1933 pacotes perdidos.
+
+159
+00:09:48,973 --> 00:09:54,808
+Com os timers reduzidos para 3 e 9 segundos,
+foram 11,17 segundos. Com BFD, 0,99
+
+160
+00:09:54,808 --> 00:09:57,506
+segundos e apenas 9 pacotes perdidos.
+
+161
+00:09:57,856 --> 00:10:01,130
+A lição é que o que domina o failover é a
+deteção, não o BGP.
+
+162
+00:10:02,630 --> 00:10:06,601
+Na Experiência 3.3 pusemos 100 milissegundos
+de atraso no caminho da Zona A.
+
+163
+00:10:06,951 --> 00:10:12,680
+O cliente continuou na Zona A, com 100,484
+milissegundos de RTT, porque o BGP não
+
+164
+00:10:12,680 --> 00:10:13,812
+mede a latência.
+
+165
+00:10:14,162 --> 00:10:19,546
+Só com uma política explícita, local-
+preference ou AS-path prepending, passou para
+a
+
+166
+00:10:19,546 --> 00:10:22,045
+Zona B, com cerca de 0,2 milissegundos.
+
+167
+00:10:22,395 --> 00:10:27,724
+Na Experiência 3.4 parámos a aplicação. Os
+routers continuavam vivos, por isso o BGP
+
+168
+00:10:27,724 --> 00:10:28,549
+não via nada.
+
+169
+00:10:28,899 --> 00:10:34,742
+O script de health check consultou o /health
+da edge, viu o 503 e retirou o anúncio.
+
+170
+00:10:34,742 --> 00:10:37,804
+A comutação demorou 4,72 segundos, em média.
+
+171
+00:10:39,304 --> 00:10:44,152
+Na camada de estado, a Experiência 5.2 mediu a
+latência de escrita em função do RTT
+
+172
+00:10:44,152 --> 00:10:44,853
+entre zonas.
+
+173
+00:10:45,203 --> 00:10:50,211
+O Redis, a escrever no primário, fica sempre
+perto de 2 milissegundos. Mas a
+
+174
+00:10:50,211 --> 00:10:55,614
+Experiência 5.1 mostrou que a outra zona só vê
+a escrita cerca de meio RTT depois:
+
+175
+00:10:55,614 --> 00:10:57,986
+30,264 milissegundos, com 60 de RTT.
+
+176
+00:10:58,336 --> 00:11:03,883
+No CockroachDB, quem escreve na zona do
+leaseholder fica abaixo de 10 milissegundos.
+
+177
+00:11:03,883 --> 00:11:09,365
+Quem escreve na outra zona paga várias
+viagens: 252,7 milissegundos, com 60 de RTT.
+
+178
+00:11:09,715 --> 00:11:14,761
+O pior caso, com o leaseholder na Zona A e a
+escrita na Zona B, chega a 512,9
+
+179
+00:11:14,761 --> 00:11:16,728
+milissegundos, com 100 de RTT.
+
+180
+00:11:17,078 --> 00:11:19,713
+É o lado do dia a dia do PACELC, medido.
+
+181
+00:11:21,213 --> 00:11:26,484
+A Experiência 5.3 é a partição: separámos as
+duas zonas e continuámos a escrever nas
+
+182
+00:11:26,484 --> 00:11:26,797
+duas.
+
+183
+00:11:27,147 --> 00:11:31,845
+O Redis aceitou escritas dos dois lados.
+Quando a partição acabou, o Sentinel
+
+184
+00:11:31,845 --> 00:11:36,969
+reconciliou e deitou fora entre 821 e 829
+escritas que já tinham sido confirmadas ao
+
+185
+00:11:36,969 --> 00:11:41,300
+cliente, ou seja, 97,9 a 99 por cento das
+escritas da zona minoritária.
+
+186
+00:11:41,650 --> 00:11:46,905
+O CockroachDB recusou escritas na zona sem
+maioria durante 32,3 a 32,5 segundos, mas
+
+187
+00:11:46,905 --> 00:11:48,094
+não perdeu nenhuma.
+
+188
+00:11:48,444 --> 00:11:52,578
+Para um carrinho de compras, perder o que o
+cliente viu confirmado é inaceitável.
+
+189
+00:11:52,578 --> 00:11:54,620
+Por isso a integração usa o CockroachDB.
+
+190
+00:11:56,120 --> 00:12:00,269
+Na integração, o client-a cria um carrinho com
+dois artigos na Zona A. Depois
+
+191
+00:12:00,269 --> 00:12:01,832
+provocamos a falha da Zona A.
+
+192
+00:12:02,182 --> 00:12:07,738
+Na falha silenciosa do enlace com BFD, as
+repetições 2 e 3 tiveram 1,64 segundos de
+
+193
+00:12:07,738 --> 00:12:13,093
+interrupção e um único pedido falhado: o tempo
+do BFD, mais o RTT, mais uma nova
+
+194
+00:12:13,093 --> 00:12:13,897
+ligação TCP.
+
+195
+00:12:14,247 --> 00:12:19,968
+Na paragem das aplicações da Zona A, foram
+11,41 segundos e 14 pedidos falhados. É a
+
+196
+00:12:19,968 --> 00:12:25,622
+soma da cadeia: as verificações do HAProxy, o
+503 do /health, o health check do BGP
+
+197
+00:12:25,622 --> 00:12:27,052
+e a retirada da rota.
+
+198
+00:12:27,402 --> 00:12:31,913
+Em todos os casos o carrinho foi preservado: a
+Zona B devolveu os mesmos artigos,
+
+199
+00:12:31,913 --> 00:12:33,138
+com o mesmo SESSIONID.
+
+200
+00:12:34,638 --> 00:12:38,748
+A primeira repetição demorou 8,69 segundos.
+Porquê?
+
+201
+00:12:39,098 --> 00:12:43,113
+A captura da aplicação mostrou que a rede
+convergiu em cerca de 1,9 segundos, mas o
+
+202
+00:12:43,113 --> 00:12:46,644
+primeiro pedido à base de dados ficou cerca de
+6,5 segundos sem resposta.
+
+203
+00:12:46,994 --> 00:12:51,106
+O leaseholder do carrinho estava no nó da Zona
+A, que tinha ficado isolado. A base
+
+204
+00:12:51,106 --> 00:12:54,216
+de dados teve de esperar até a concessão
+passar para a Zona B.
+
+205
+00:12:54,566 --> 00:13:00,320
+Para confirmar, repetimos a falha com o
+leaseholder em cada zona. Na Zona B, cerca
+
+206
+00:13:00,320 --> 00:13:04,039
+de 2,1 segundos. Na Zona A, entre 6,8 e 7,1
+segundos.
+
+207
+00:13:04,389 --> 00:13:08,180
+Moral da história: a disponibilidade depende
+tanto da rede como de onde estão os
+
+208
+00:13:08,180 --> 00:13:08,464
+dados.
+
+209
+00:13:09,964 --> 00:13:11,880
+Em resumo, três lições.
+
+210
+00:13:12,230 --> 00:13:17,102
+Primeira: a deteção domina o tempo de
+failover. O BFD levou-o de 193 segundos para
+
+211
+00:13:17,102 --> 00:13:18,290
+menos de um segundo.
+
+212
+00:13:18,640 --> 00:13:23,416
+Segunda: a consistência compensa quando o
+estado importa. O Redis perdeu centenas de
+
+213
+00:13:23,416 --> 00:13:25,235
+escritas, o CockroachDB nenhuma.
+
+214
+00:13:25,585 --> 00:13:30,045
+Terceira: a colocação dos dados importa. O
+leaseholder na zona com maioria poupou
+
+215
+00:13:30,045 --> 00:13:31,146
+cerca de 5 segundos.
+
+216
+00:13:31,496 --> 00:13:36,353
+As limitações: tudo corre num só computador, o
+atraso é emulado e vários ensaios têm
+
+217
+00:13:36,353 --> 00:13:37,394
+poucas repetições.
+
+218
+00:13:37,744 --> 00:13:41,936
+Como trabalho futuro, propomos um terceiro
+local, um limite de tempo por pedido na
+
+219
+00:13:41,936 --> 00:13:44,083
+aplicação e repetir tudo em regiões reais.
+
+220
+00:13:45,583 --> 00:13:49,573
+Para terminar, algumas perguntas para testares
+o que aprendeste. Tenta responder
+
+221
+00:13:49,573 --> 00:13:50,970
+antes de ouvires a resposta.
+
+222
+00:13:51,320 --> 00:13:55,585
+Porque é que o BGP sozinho demora três minutos
+numa falha silenciosa? Porque só
+
+223
+00:13:55,585 --> 00:13:58,716
+deteta a falha quando expira o hold timer de
+180 segundos.
+
+224
+00:13:59,066 --> 00:14:03,431
+Porque é que a aplicação tem de ser sem
+estado? Para que qualquer nó, em qualquer
+
+225
+00:14:03,431 --> 00:14:04,940
+zona, possa servir o pedido.
+
+226
+00:14:05,290 --> 00:14:10,027
+O que é o leaseholder? É o nó que coordena as
+leituras e escritas de um intervalo de
+
+227
+00:14:10,027 --> 00:14:11,211
+dados no CockroachDB.
+
+228
+00:14:11,561 --> 00:14:15,641
+Porque é que o Redis perdeu escritas e o
+CockroachDB não? Porque o Redis confirma
+
+229
+00:14:15,641 --> 00:14:18,713
+antes de replicar, e o CockroachDB só confirma
+com a maioria.
+
+230
+00:14:19,063 --> 00:14:22,937
+Porque é que a falha da aplicação demorou mais
+do que a do enlace? Porque depende
+
+231
+00:14:22,937 --> 00:14:26,285
+dos intervalos de verificação da edge e do
+health check, e não do BFD.
+
+232
+00:14:26,635 --> 00:14:31,116
+Se souberes responder a estas cinco perguntas,
+percebeste o projeto. Bom estudo.
