@@ -1,0 +1,339 @@
+% =============================================================================
+% Bibliografia unificada do projeto DD-2627 Grupo 04 (Global CDN)
+% Estilo numerico IEEEtran
+% =============================================================================
+
+% --- Referencias gerais / BGP / Infraestrutura ---
+
+@techreport{bgp:rfc4271,
+  author       = {Rekhter, Y. and Li, T. and Hares, S.},
+  title        = {{A Border Gateway Protocol 4 (BGP-4)}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {4271},
+  year         = {2006},
+  month        = jan,
+  howpublished = {\url{https://www.rfc-editor.org/rfc/rfc4271}}
+}
+
+@techreport{bgp:rfc4786,
+  author       = {Abley, J. and Lindqvist, K.},
+  title        = {{Operation of Anycast Services}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {4786 (BCP 126)},
+  year         = {2006},
+  month        = dec,
+  howpublished = {\url{https://www.rfc-editor.org/rfc/rfc4786}}
+}
+
+@techreport{bgp:rfc7094,
+  author       = {McPherson, D. and Oran, D. and Thaler, D. and Osterweil, E.},
+  title        = {{Architectural Considerations of IP Anycast}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {7094},
+  year         = {2014},
+  month        = jan,
+  howpublished = {\url{https://www.rfc-editor.org/rfc/rfc7094}}
+}
+
+@techreport{bgp:rfc5880,
+  author       = {Katz, D. and Ward, D.},
+  title        = {{Bidirectional Forwarding Detection (BFD)}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {5880},
+  year         = {2010},
+  month        = jun,
+  howpublished = {\url{https://www.rfc-editor.org/rfc/rfc5880}}
+}
+
+@techreport{bgp:rfc5881,
+  author       = {Katz, D. and Ward, D.},
+  title        = {{Bidirectional Forwarding Detection (BFD) for IPv4 and IPv6 (Single Hop)}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {5881},
+  year         = {2010},
+  month        = jun,
+  howpublished = {\url{https://www.rfc-editor.org/rfc/rfc5881}}
+}
+
+@techreport{bgp:rfc6996,
+  author       = {Mitchell, J.},
+  title        = {{Autonomous System (AS) Reservation for Private Use}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {6996 (BCP 6)},
+  year         = {2013},
+  month        = jul,
+  howpublished = {\url{https://www.rfc-editor.org/rfc/rfc6996}}
+}
+
+@misc{frr:docs,
+  author       = {{FRRouting Project}},
+  title        = {{FRRouting User Guide}},
+  year         = {2025},
+  howpublished = {\url{https://docs.frrouting.org/en/latest/}}
+}
+
+@misc{bgp:cloudflare_incident,
+  author       = {{Cloudflare}},
+  title        = {{How Verizon and a BGP Optimizer Knocked Large Parts of the Internet Offline Today}},
+  year         = {2019},
+  howpublished = {\url{https://blog.cloudflare.com/how-verizon-and-a-bgp-optimizer-knocked-large-parts-of-the-internet-offline-today/}}
+}
+
+@book{bgp:def_guide,
+  author       = {Iljitsch van Beijnum},
+  title        = {{BGP: Building Reliable Networks with the Border Gateway Protocol}},
+  publisher    = {O'Reilly Media},
+  year         = {2002},
+  isbn         = {0-596-00283-8}
+}
+
+@book{bgp:dutt,
+  author       = {Dinesh G. Dutt},
+  title        = {{BGP in the Data Center}},
+  publisher    = {O'Reilly Media},
+  year         = {2017}
+}
+
+@misc{bird:docs,
+  author       = {{CZ.NIC Labs}},
+  title        = {{The BIRD Internet Routing Daemon}},
+  howpublished = {\url{https://bird.network.cz}}
+}
+
+@misc{tc:netem,
+  author       = {{Linux man-pages project}},
+  title        = {{tc-netem(8) --- Network Emulator}},
+  howpublished = {\url{https://man7.org/linux/man-pages/man8/tc-netem.8.html}}
+}
+
+@misc{wireshark:bgp,
+  author       = {{Wireshark Foundation}},
+  title        = {{Wireshark User's Guide}},
+  howpublished = {\url{https://www.wireshark.org/docs/}}
+}
+
+@misc{azure:students,
+  author       = {{Microsoft}},
+  title        = {{Azure for Students}},
+  howpublished = {\url{https://azure.microsoft.com/free/students}}
+}
+
+% --- Camada 1 (Rede — entrada especifica RFC 8212) ---
+
+@techreport{rede:rfc8212,
+  author       = {J. Snijders and J. Heasley and M. Schmidt},
+  title        = {{Default External BGP (EBGP) Route Propagation Behavior without Policies}},
+  institution  = {IETF},
+  type         = {RFC},
+  number       = {8212},
+  year         = {2017},
+  month        = jul,
+  url          = {https://datatracker.ietf.org/doc/html/rfc8212}
+}
+
+% --- Camada 2 (CDN Edge e IaaS) ---
+
+@article{edge:nygren2010,
+  author  = {E. Nygren and R. K. Sitaraman and J. Sun},
+  title   = {{The Akamai Network: A Platform for High-Performance Internet Applications}},
+  journal = {ACM SIGOPS Operating Systems Review},
+  volume  = {44},
+  number  = {3},
+  pages   = {2--19},
+  year    = {2010},
+  month   = jul,
+  doi     = {10.1145/1842733.1842736}
+}
+
+@techreport{edge:rfc9110,
+  author      = {R. Fielding and M. Nottingham and J. Reschke},
+  title       = {{HTTP Semantics}},
+  institution = {IETF},
+  type        = {RFC (STD 97)},
+  number      = {9110},
+  year        = {2022},
+  month       = jun,
+  url         = {https://datatracker.ietf.org/doc/html/rfc9110}
+}
+
+@techreport{edge:rfc9111,
+  author      = {R. Fielding and M. Nottingham and J. Reschke},
+  title       = {{HTTP Caching}},
+  institution = {IETF},
+  type        = {RFC (STD 98)},
+  number      = {9111},
+  year        = {2022},
+  month       = jun,
+  url         = {https://datatracker.ietf.org/doc/html/rfc9111}
+}
+
+@techreport{edge:rfc6265,
+  author      = {A. Barth},
+  title       = {{HTTP State Management Mechanism}},
+  institution = {IETF},
+  type        = {RFC},
+  number      = {6265},
+  year        = {2011},
+  month       = apr,
+  url         = {https://datatracker.ietf.org/doc/html/rfc6265}
+}
+
+@techreport{edge:rfc7239,
+  author      = {A. Petersson and M. Nilsson},
+  title       = {{Forwarded HTTP Extension}},
+  institution = {IETF},
+  type        = {RFC},
+  number      = {7239},
+  year        = {2014},
+  month       = jun,
+  url         = {https://datatracker.ietf.org/doc/html/rfc7239}
+}
+
+@manual{edge:haproxy_docs,
+  title        = {{HAProxy Configuration Manual --- Version 3.0 LTS}},
+  organization = {HAProxy Technologies},
+  year         = {2025},
+  url          = {https://docs.haproxy.org/3.0/configuration.html}
+}
+
+@manual{edge:nginx_docs,
+  title        = {{NGINX Documentation --- HTTP Load Balancing and Content Caching}},
+  organization = {F5, Inc. / NGINX},
+  year         = {2025},
+  url          = {https://nginx.org/en/docs/http/ngx_http_proxy_module.html}
+}
+
+@manual{edge:ats_docs,
+  title        = {{Apache Traffic Server Documentation}},
+  organization = {Apache Software Foundation},
+  year         = {2025},
+  url          = {https://docs.trafficserver.apache.org/}
+}
+
+@manual{edge:azure_regions,
+  title        = {{Azure Geographies and Regions Documentation}},
+  organization = {Microsoft Learn},
+  year         = {2025},
+  url          = {https://learn.microsoft.com/en-us/azure/reliability/regions-list}
+}
+
+% --- Camada 3 (Aplicacao e Estado Distribuido) ---
+
+@inproceedings{app:brewer2000,
+  author    = {Eric A. Brewer},
+  title     = {Towards Robust Distributed Systems},
+  booktitle = {Proceedings of the 19th Annual ACM Symposium on Principles of Distributed Computing (PODC)},
+  note      = {Keynote},
+  year      = {2000}
+}
+
+@article{app:gilbert2002,
+  author  = {Seth Gilbert and Nancy Lynch},
+  title   = {Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services},
+  journal = {ACM SIGACT News},
+  volume  = {33},
+  number  = {2},
+  pages   = {51--59},
+  year    = {2002},
+  doi     = {10.1145/564585.564601}
+}
+
+@article{app:brewer2012,
+  author  = {Eric Brewer},
+  title   = {{CAP} Twelve Years Later: How the ``Rules'' Have Changed},
+  journal = {Computer},
+  volume  = {45},
+  number  = {2},
+  pages   = {23--29},
+  year    = {2012},
+  doi     = {10.1109/MC.2012.37}
+}
+
+@article{app:abadi2012,
+  author  = {Daniel Abadi},
+  title   = {Consistency Tradeoffs in Modern Distributed Database System Design: {CAP} is Only Part of the Story},
+  journal = {Computer},
+  volume  = {45},
+  number  = {2},
+  pages   = {37--42},
+  year    = {2012},
+  doi     = {10.1109/MC.2012.33}
+}
+
+@inproceedings{app:ongaro2014,
+  author    = {Diego Ongaro and John Ousterhout},
+  title     = {In Search of an Understandable Consensus Algorithm},
+  booktitle = {Proceedings of the 2014 USENIX Annual Technical Conference (USENIX ATC 14)},
+  pages     = {305--319},
+  year      = {2014}
+}
+
+@inproceedings{app:taft2020,
+  author    = {Rebecca Taft and others},
+  title     = {{CockroachDB}: The Resilient Geo-Distributed {SQL} Database},
+  booktitle = {Proceedings of the 2020 ACM SIGMOD International Conference on Management of Data},
+  pages     = {1493--1509},
+  year      = {2020},
+  doi       = {10.1145/3318464.3386134}
+}
+
+@inproceedings{app:decandia2007,
+  author    = {Giuseppe DeCandia and others},
+  title     = {Dynamo: Amazon's Highly Available Key-value Store},
+  booktitle = {Proceedings of the 21st ACM Symposium on Operating Systems Principles (SOSP)},
+  pages     = {205--220},
+  year      = {2007},
+  doi       = {10.1145/1294261.1294281}
+}
+
+@article{app:vogels2009,
+  author  = {Werner Vogels},
+  title   = {Eventually Consistent},
+  journal = {Communications of the ACM},
+  volume  = {52},
+  number  = {1},
+  pages   = {40--44},
+  year    = {2009},
+  doi     = {10.1145/1435417.1435432}
+}
+
+@book{app:kleppmann2017,
+  author    = {Martin Kleppmann},
+  title     = {Designing Data-Intensive Applications},
+  publisher = {O'Reilly Media},
+  year      = {2017}
+}
+
+@misc{app:redisrepl,
+  author = {{Redis Ltd.}},
+  title  = {Redis Replication},
+  note   = {Documenta\c{c}\~{a}o oficial},
+  url    = {https://redis.io/docs/latest/operate/oss_and_stack/management/replication/}
+}
+
+@misc{app:redissentinel,
+  author = {{Redis Ltd.}},
+  title  = {High Availability with {Redis} {Sentinel}},
+  note   = {Documenta\c{c}\~{a}o oficial},
+  url    = {https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/}
+}
+
+@misc{app:crdbrepl,
+  author = {{Cockroach Labs}},
+  title  = {Replication Layer},
+  note   = {Documenta\c{c}\~{a}o oficial da arquitetura do CockroachDB},
+  url    = {https://www.cockroachlabs.com/docs/stable/architecture/replication-layer}
+}
+
+@misc{app:galera,
+  author = {{Codership Oy}},
+  title  = {Galera Cluster Documentation},
+  note   = {Documenta\c{c}\~{a}o oficial},
+  url    = {https://galeracluster.com/library/documentation/}
+}

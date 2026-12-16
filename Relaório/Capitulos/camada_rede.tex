@@ -1,0 +1,230 @@
+% =============================================================================
+% CAPITULO 3 - CAMADA DE REDE: BGP ANYCAST E FAILOVER
+% =============================================================================
+\chapter{Camada de Rede: BGP \eng{Anycast} e \eng{Failover}}\label{cap:rede}
+
+\section{Contextualiza\c{c}\~{a}o Tecnol\'{o}gica}
+
+O encaminhamento entre redes independentes na Internet funciona atrav\'{e}s do protocolo BGP-4 (\eng{Border Gateway Protocol}), normalizado no RFC~4271~\cite{bgp:rfc4271}. Ao contr\'{a}rio de protocolos internos como o OSPF, que escolhem o caminho mais curto com base na largura de banda ou no custo das liga\c{c}\~{o}es dentro da mesma empresa, o BGP \'{e} um protocolo de vetor de caminhos (\eng{path-vector}) pensado para trocar rotas entre Sistemas Aut\'{o}nomos (AS) distintos aplicando pol\'{i}ticas administrativas.
+
+Com base no BGP surgiu o IP \eng{anycast}, descrito no RFC~4786~\cite{bgp:rfc4786}: v\'{a}rios centros de dados em locais diferentes anunciam exatamente o mesmo prefixo IP (em IPv4, tipicamente um \code{/24}). A pr\'{o}pria rede encaminha cada utilizador para a inst\^{a}ncia que fica mais perto na topologia BGP, criando zonas de capta\c{c}\~{a}o chamadas \eng{catchments}. Esta t\'{e}cnica \'{e} muito usada nos servidores raiz de DNS e nas grandes CDN porque combina proximidade de rede com redund\^{a}ncia autom\'{a}tica.
+
+Mesmo assim, o RFC~7094~\cite{bgp:rfc7094} chama a aten\c{c}\~{a}o para um cuidado importante: quando o \eng{anycast} serve liga\c{c}\~{o}es TCP com estado, uma mudan\c{c}a de rota a meio de uma liga\c{c}\~{a}o ativa faz com que os pacotes cheguem a um servidor que n\~{a}o conhece aquele \eng{socket}, originando um \code{TCP RST}. Al\'{e}m disso, na Internet real existe uma hierarquia de operadores de tr\^{a}nsito (\eng{Tier-1}) e ISP regionais, pelo que o tempo de propaga\c{c}\~{a}o dos an\'{u}ncios e das retiradas de rotas dita diretamente quanto tempo um utilizador fica sem servi\c{c}o durante uma falha.
+
+\section{BGP-4, BFD e Emula\c{c}\~{a}o com \code{tc netem}}
+
+\subsection{Sess\~{o}es eBGP e Processo de Decis\~{a}o}
+
+Os routers BGP trocam informa\c{c}\~{a}o sobre TCP na porta \code{179}~\cite{bgp:rfc4271}. Usar TCP evita ter de reimplementar entrega fi\'{a}vel e controlo de fluxo dentro do pr\'{o}prio protocolo de encaminhamento. Uma sess\~{a}o BGP usa quatro mensagens principais: \code{OPEN} (onde os vizinhos negociam o ASN, o \eng{Router ID} e o \eng{Hold Time}), \code{KEEPALIVE} (para confirmar que a sess\~{a}o continua viva), \code{UPDATE} (para anunciar novos prefixos ou retirar rotas antigas atrav\'{e}s de \eng{withdrawn routes}) e \code{NOTIFICATION} (para sinalizar um erro e fechar logo a sess\~{a}o). Existe ainda a mensagem \code{ROUTE-REFRESH} (tipo~5), muito \'{u}til para voltar a aplicar pol\'{i}ticas sem derrubar a liga\c{c}\~{a}o TCP.
+
+Quando um router recebe mais do que um caminho para o mesmo prefixo \eng{anycast}, escolhe o melhor segundo uma lista fixa de crit\'{e}rios (por ordem simplificada): \eng{weight} local no FRR, \code{LOCAL\_PREF}, menor comprimento do \code{AS\_PATH}, tipo de origem (\code{ORIGIN}), \code{MED}, prefer\^{e}ncia por rotas eBGP face a iBGP, menor custo IGP at\'{e} ao \eng{next-hop} e, para desempatar, menor identificador de router~\cite{bgp:rfc4271,frr:docs}. Um detalhe fundamental para quem trabalha em redes \'{e} que o BGP n\~{a}o mede nem compara a lat\^{e}ncia real (RTT): ele olha apenas para os saltos de AS ou para as pol\'{i}ticas configuradas pelo administrador.
+
+No FRRouting (FRR) moderno, seguindo o RFC~8212~\cite{rede:rfc8212}, as sess\~{o}es eBGP exigem por omiss\~{a}o \eng{route-maps} expl\'{i}citos para importar e exportar rotas, evitando fugas acidentais. No nosso laborat\'{o}rio ativ\'{a}mos \code{no bgp ebgp-requires-policy} na configura\c{c}\~{a}o base para simplificar o arranque e aplic\'{a}mos \eng{route-maps} expl\'{i}citos nos testes de engenharia de tr\'{a}fego.
+
+\subsection{Dete\c{c}\~{a}o de Falhas e BFD}
+
+O tempo que o BGP demora a reagir depende muito do tipo de avaria. Se um administrador retirar o prefixo de prop\'{o}sito ou parar o contentor de forma limpa, o sistema operativo envia logo um fecho TCP (\code{FIN}/\code{RST}) ou uma mensagem BGP \code{NOTIFICATION}, e a troca de rota acontece quase de imediato. O problema s\'{e}rio aparece nas falhas silenciosas (como um corte de fibra ou um equipamento interm\'{e}dio a descartar 100\% dos pacotes sem deitar abaixo a interface): nesse caso, o router vizinho fica \`{a} espera que o \eng{Hold Timer} expire, o que por omiss\~{a}o no perfil cl\'{a}ssico do FRR demora 180~s (com \code{KEEPALIVE} de 60 em 60~s)~\cite{frr:docs}.
+
+Para detetar estas quedas em menos de um segundo sem sobrecarregar o plano de controlo BGP, usa-se o BFD (\eng{Bidirectional Forwarding Detection}), definido nos RFC~5880~\cite{bgp:rfc5880} e RFC~5881~\cite{bgp:rfc5881}. O BFD envia pacotes UDP leves na porta \code{3784} a cada 300~ms; se falharem 3 pacotes seguidos (multiplicador~3, ou seja, cerca de 900~ms), o BFD avisa logo o BGP para derrubar a sess\~{a}o e passar para o caminho alternativo.
+
+\subsection{Emula\c{c}\~{a}o de Atraso e Pormenor do \eng{Blackhole} no FRR}
+
+Para simular dist\^{a}ncia geogr\'{a}fica entre a Zona~A e a Zona~B us\'{a}mos o \code{tc-netem(8)} do Linux~\cite{tc:netem} nas interfaces de tr\^{a}nsito do \code{frr-tier1}. Em acordo com a Camada~3, definimos os perfis sempre em RTT total (0, 30, 60 e 100~ms), aplicando metade do atraso em cada sentido.
+
+Durante os testes de retirada e re-an\'{u}ncio do prefixo \code{192.168.100.0/24}, encontr\'{a}mos um comportamento curioso do FRR que vale a pena registar. Inicialmente, a rota est\'{a}tica \code{blackhole} usada para ancorar o \code{/24} tinha dist\^{a}ncia administrativa (AD) 250 --- maior do que a AD~20 do eBGP. Quando retir\'{a}vamos o an\'{u}ncio local, o router \eng{edge} aprendia a rota remota via ISP na sua RIB; depois, ao tentar voltar a anunciar \code{network 192.168.100.0/24}, a verifica\c{c}\~{a}o \code{bgp network import-check} marcava o prefixo local como \code{inaccessible}. A solu\c{c}\~{a}o foi deixar a rota est\'{a}tica \code{blackhole} com a AD por omiss\~{a}o (AD~1), mantendo a rota mais espec\'{i}fica \code{192.168.100.1/32} a apontar para o proxy local (\code{172.16.<z>.10}).
+
+\section{Topologia e Procedimento Laboratorial}
+
+A Camada~1 corre em Docker Compose (\code{gns3/docker-compose.yml}) com cinco routers FRRouting~10.3.1, dois clientes regionais (\code{client-a} e \code{client-b}) e dois \eng{stubs} HTTP usados antes da integra\c{c}\~{a}o. A Figura~\ref{fig:topologia-camada1} mostra a topologia e a Tabela~\ref{tab:enderecamento-camada1} lista as sub-redes e os endere\c{c}os IP.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.88\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.95cm and 0.9cm,
+  rtr/.style={draw, rounded corners, align=center, minimum width=2.3cm, minimum height=0.85cm, font=\scriptsize, fill=red!8},
+  edg/.style={draw, rounded corners, align=center, minimum width=2.4cm, minimum height=0.85cm, font=\scriptsize, fill=orange!10},
+  cli/.style={draw, rounded corners, align=center, minimum width=2.0cm, minimum height=0.78cm, font=\scriptsize, fill=black!6},
+  stb/.style={draw, rounded corners, align=center, minimum width=2.5cm, minimum height=0.85cm, font=\scriptsize, fill=blue!8},
+  lab/.style={font=\tiny, fill=white, inner sep=1pt}
+]
+  \node[rtr] (t1) {\texttt{frr-tier1}\\AS 65000\\(\texttt{tc netem})};
+  \node[rtr, below left=1.0cm and 1.0cm of t1] (ispa) {\texttt{frr-isp-a}\\AS 65001};
+  \node[rtr, below right=1.0cm and 1.0cm of t1] (ispb) {\texttt{frr-isp-b}\\AS 65002};
+  \node[cli, left=0.7cm of ispa] (ca) {\texttt{client-a}\\\texttt{10.10.1.100}};
+  \node[cli, right=0.7cm of ispb] (cb) {\texttt{client-b}\\\texttt{10.10.2.100}};
+  \node[edg, below=1.0cm of ispa] (ea) {\texttt{frr-edge-a}\\AS 65101\\\texttt{172.16.1.1}};
+  \node[edg, below=1.0cm of ispb] (eb) {\texttt{frr-edge-b}\\AS 65102\\\texttt{172.16.2.1}};
+  \node[stb, below=0.95cm of ea] (sa) {\texttt{stub-edge-a}\\\texttt{172.16.1.10}\\VIP \texttt{192.168.100.1/32}};
+  \node[stb, below=0.95cm of eb] (sb) {\texttt{stub-edge-b}\\\texttt{172.16.2.10}\\VIP \texttt{192.168.100.1/32}};
+
+  \draw (t1) -- node[lab, sloped, above]{\texttt{10.0.1.0/29}} (ispa);
+  \draw (t1) -- node[lab, sloped, above]{\texttt{10.0.2.0/29}} (ispb);
+  \draw (ca) -- (ispa);
+  \draw (cb) -- (ispb);
+  \draw (ispa) -- node[lab, left]{\texttt{10.1.1.0/29}} (ea);
+  \draw (ispb) -- node[lab, right]{\texttt{10.2.1.0/29}} (eb);
+  \draw (ea) -- node[lab, left]{\texttt{172.16.1.0/24}} (sa);
+  \draw (eb) -- node[lab, right]{\texttt{172.16.2.0/24}} (sb);
+\end{tikzpicture}%
+}
+\caption{Topologia multi-router da Camada~1 em contentores FRRouting~10.3.1 com duas zonas geogr\'{a}ficas}\label{fig:topologia-camada1}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Plano de endere\c{c}amento da Camada~1 (tr\^{a}nsito, clientes e LANs das zonas)}\label{tab:enderecamento-camada1}
+\begin{tabular}{llll}
+\toprule
+Rede Docker & Sub-rede & N\'{o} 1 (IP) & N\'{o} 2 (IP) \\
+\midrule
+\code{net-t1-a} & \code{10.0.1.0/29} & \code{frr-tier1} (\code{10.0.1.1}) & \code{frr-isp-a} (\code{10.0.1.2}) \\
+\code{net-t1-b} & \code{10.0.2.0/29} & \code{frr-tier1} (\code{10.0.2.1}) & \code{frr-isp-b} (\code{10.0.2.2}) \\
+\code{net-isp-a-edge} & \code{10.1.1.0/29} & \code{frr-isp-a} (\code{10.1.1.1}) & \code{frr-edge-a} (\code{10.1.1.2}) \\
+\code{net-isp-b-edge} & \code{10.2.1.0/29} & \code{frr-isp-b} (\code{10.2.1.1}) & \code{frr-edge-b} (\code{10.2.1.2}) \\
+\code{net-cli-a} & \code{10.10.1.0/24} & \code{frr-isp-a} (\code{10.10.1.1}) & \code{client-a} (\code{10.10.1.100}) \\
+\code{net-cli-b} & \code{10.10.2.0/24} & \code{frr-isp-b} (\code{10.10.2.1}) & \code{client-b} (\code{10.10.2.100}) \\
+\code{net-zona-a} & \code{172.16.1.0/24} & \code{frr-edge-a} (\code{172.16.1.1}) & \code{stub-edge-a} (\code{172.16.1.10}) \\
+\code{net-zona-b} & \code{172.16.2.0/24} & \code{frr-edge-b} (\code{172.16.2.1}) & \code{stub-edge-b} (\code{172.16.2.10}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Os routers anunciam dois tipos de rotas por eBGP: o prefixo \eng{anycast} \code{192.168.100.0/24} (servido pelo VIP \code{192.168.100.1/32} configurado na interface \code{lo} dos n\'{o}s \code{.10}) e os prefixos \eng{unicast} \code{172.16.1.0/24} e \code{172.16.2.0/24}, permitindo que na integra\c{c}\~{a}o a replica\c{c}\~{a}o da base de dados passe pelo \code{frr-tier1} e sinta o atraso do \code{tc netem}.
+
+Depois de arrancar o laborat\'{o}rio com \code{docker compose -f gns3/docker-compose.yml up -d --build}, execut\'{a}mos quatro experi\^{e}ncias automatizadas em Python, gravando o tr\'{a}fego com \code{tcpdump} dentro dos \eng{namespaces} dos routers e convertendo para \code{.pcapng} com \code{editcap}:
+
+\begin{itemize}
+    \item Experi\^{e}ncia~3.1 (\code{exp31\_ebgp\_catchments.py}): reinicia as sess\~{o}es BGP em \code{frr-isp-a}, mede o tempo de converg\^{e}ncia e confirma os \eng{catchments} com \code{curl} e \code{ping} (\captura{03}{01}; filtros Wireshark: \code{bgp}, \code{bgp.type == 1}, \code{bgp.type == 2}).
+    \item Experi\^{e}ncia~3.2 (\code{exp32\_failover\_bfd.py}): mant\'{e}m um \code{ping -i 0.1} (10~pacotes/s) em \code{client-a} e compara retirada controlada (\code{no network}), paragem do contentor (\code{docker stop}) e perda silenciosa de 100\% para \eng{timers} 60/180~s, 3/9~s e BFD 300~ms $\times$ 3 (\captura{03}{02}; filtros: \code{bfd}, \code{bfd.sta == 1}, \code{bgp.type == 3}, \code{icmp}).
+    \item Experi\^{e}ncia~3.3 (\code{exp33\_netem\_policy.py}): valida os n\'{i}veis 0, 30, 60 e 100~ms do \code{netem.sh}, injeta 100~ms na Zona~A e testa o desvio para a Zona~B por \code{local-preference 200} e \eng{as-path prepending} 3$\times$ (\captura{03}{03}; filtros: \code{bgp.type == 5}, \code{bgp.type == 2}).
+    \item Experi\^{e}ncia~3.4 (\code{exp34\_healthcheck.py}): simula a aplica\c{c}\~{a}o a responder \code{HTTP 503} em \code{GET /health} sem e com o \eng{script} \code{healthcheck\_bgp.sh} (intervalo 1~s, 3 falhas para retirar e 2 sucessos para repor), gravando \captura{03}{04} (filtros: \code{http.response.code == 503}, \code{bgp.type == 2}).
+\end{itemize}
+
+\section{Resultados e Discuss\~{a}o}
+
+Todos os valores apresentados nesta sec\c{c}\~{a}o v\^{e}m diretamente das execu\c{c}\~{o}es reais registadas em \code{logs/guilherme/MEDICOES.csv}.
+
+\subsection{Experi\^{e}ncia 3.1: Arranque eBGP e \eng{Catchments} \eng{Anycast}}
+
+Ao reiniciar as sess\~{o}es em \code{frr-isp-a}, os dois caminhos para \code{192.168.100.0/24} (direto via AS~65101 e reserva via AS~65000--65002--65102) convergiram em 3,54~s. O comando \code{show bgp neighbor} confirmou os \eng{timers} negociados de 60~s (\eng{Keepalive}) e 180~s (\eng{Hold Time}). Na captura \captura{03}{01} (17,4~KB) observ\'{a}mos 6 mensagens \code{OPEN}, 20 \code{UPDATE}, 4 \code{NOTIFICATION} (do \code{clear bgp *}) e 6 \code{KEEPALIVE}.
+
+Os testes de conectividade confirmaram que cada cliente foi atendido pela sua pr\'{o}pria zona: \code{client-a} chegou \`{a} Zona~A com RTT m\'{e}dio de 0,306~ms (0\% de perda) e \code{client-b} chegou \`{a} Zona~B com RTT m\'{e}dio de 0,273~ms (0\% de perda). Tamb\'{e}m se confirmou o tr\'{a}fego \eng{unicast} entre LANs (\code{stub-edge-a} a aceder a \code{172.16.2.10/health}).
+
+\subsection{Experi\^{e}ncia 3.2: \eng{Failover}, \eng{Timers} BGP e BFD}
+
+A Tabela~\ref{tab:exp32-failover} junta os resultados das cinco variantes de falha medidas a partir de \code{client-a} com fluxo cont\'{i}nuo de 10~pacotes/s para o VIP \code{192.168.100.1}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Resultados da Experi\^{e}ncia~3.2: tempo de converg\^{e}ncia (m\'{e}dia e intervalo) e pacotes perdidos por tipo de falha (captura \captura{03}{02})}\label{tab:exp32-failover}
+\begin{tabular}{p{4.0cm}p{2.9cm}cp{2.3cm}p{2.2cm}}
+\toprule
+Variante de falha & Configura\c{c}\~{a}o & N & Conv. (s) & Perdidos \\
+\midrule
+Retirada controlada (\code{no network}) & \eng{Timers} 60/180~s & 3 & 0,14 (0,13--0,15) & 0 \\
+Paragem do n\'{o} (\code{docker stop}) & \eng{Timers} 60/180~s & 3 & 0,14 (0,13--0,15) & 0 \\
+Perda total 100\% (falha silenciosa) & \eng{Timers} 60/180~s & 1 & $>$180 ($\approx$193) & 1933 \\
+Perda total 100\% (falha silenciosa) & \eng{Timers} 3/9~s & 3 & 11,17 (10,82--11,80) & 106,7 (104--111) \\
+Perda total 100\% (falha silenciosa) & BFD (300~ms $\times$ 3) & 3 & 0,99 (0,87--1,22) & 9,0 (9--9) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Os n\'{u}meros deixam tr\^{e}s li\c{c}\~{o}es bem claras (ilustradas na Figura~\ref{fig:rede:exp32_chart} em escala logar\'{i}tmica). Primeiro, quando h\'{a} sinaliza\c{c}\~{a}o expl\'{i}cita (retirada do an\'{u}ncio ou paragem limpa do contentor), o desvio demora apenas 0,14~s e n\~{a}o se perde nenhum pacote. Segundo, se o enlace cair em sil\^{e}ncio com os \eng{timers} por omiss\~{a}o (60/180~s), o servi\c{c}o fica parado cerca de 193~s (1933 pacotes perdidos; fizemos apenas $N=1$ por demorar mais de tr\^{e}s minutos). Terceiro, baixar os \eng{timers} BGP para 3/9~s reduz a queda para 11,17~s (106,7 pacotes perdidos), mas s\'{o} o BFD (300~ms $\times$ 3) consegue baixar de um segundo: 0,99~s em m\'{e}dia e apenas 9 pacotes perdidos --- cerca de 11 vezes mais r\'{a}pido do que os \eng{timers} reduzidos e mais de 180 vezes mais r\'{a}pido do que os valores por omiss\~{a}o.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    xbar,
+    xmode=log,
+    width=0.88\linewidth,
+    height=5.2cm,
+    bar width=14pt,
+    xlabel={Tempo de converg\^{e}ncia (segundos, escala logar\'{i}tmica)},
+    symbolic y coords={Timers 60/180 s, Timers 3/9 s, BFD 300 ms x3, Sinalizado},
+    ytick=data,
+    enlarge y limits=0.22,
+    xmin=0.08, xmax=2200,
+    xmajorgrids=true,
+    grid style={dashed, gray!35},
+    nodes near coords,
+    nodes near coords align={horizontal},
+    every node near coord/.append style={font=\scriptsize, anchor=west, xshift=2pt},
+    point meta=explicit symbolic,
+    tick label style={font=\footnotesize},
+    label style={font=\footnotesize}
+]
+\addplot[fill=IsecVermelho!75, draw=IsecVermelho] coordinates {
+    (193,Timers 60/180 s) [193 s (1933 pkts)]
+    (11.17,Timers 3/9 s) [11,17 s (107 pkts)]
+    (0.99,BFD 300 ms x3) [0,99 s (9 pkts)]
+    (0.14,Sinalizado) [0,14 s (0 pkts)]
+};
+\end{axis}
+\end{tikzpicture}
+\caption{Compara\c{c}\~{a}o dos tempos de converg\^{e}ncia na Experi\^{e}ncia~3.2 consoante o mecanismo de dete\c{c}\~{a}o}\label{fig:rede:exp32_chart}
+\end{figure}
+
+A Figura~\ref{fig:rede:pve_bfd} apresenta uma execu\c{c}\~{a}o ao vivo na nuvem Proxmox~VE do DEIS demonstrando os \eng{catchments} iniciais (\code{client-a} na Zona~A e \code{client-b} na Zona~B) e o desvio autom\'{a}tico de \code{client-a} para a Zona~B (\code{edge-b}/\code{app-b2}) ap\'{o}s inje\c{c}\~{a}o de perda silenciosa de 100\% com BFD ativo.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{Figuras/fig_cap3_pve_bfd_failover.png}
+\caption{Execu\c{c}\~{a}o real em Proxmox~VE (VM~\code{106100}): \eng{catchments} normais e \eng{failover} autom\'{a}tico BGP+BFD para a Zona~B ap\'{o}s perda silenciosa de 100\%}\label{fig:rede:pve_bfd}
+\end{figure}
+
+Ao analisar a captura \captura{03}{02} (390~KB, 40 pacotes BFD em UDP~3784 e 13 pacotes BGP), a revis\~{a}o cruzada detetou um pormenor interessante: depois do \code{docker stop/start}, as interfaces de \code{frr-edge-a} mudaram de \'{i}ndice, pelo que o comando \code{tc netem loss 100\%} cortou apenas o sentido \code{ISP-A} $\rightarrow$ \code{Edge-A} (falha unidirecional). Mesmo assim, o \code{frr-edge-a} detetou a falha pelo BFD em cerca de 0,9~s e enviou logo \code{BFD Down} e \code{BGP NOTIFICATION} ao \code{frr-isp-a}, dando o mesmo tempo de dete\c{c}\~{a}o do caso bidirecional. O \eng{script} foi corrigido para descobrir sempre o nome atual da interface antes de aplicar a falha.
+
+\subsection{Experi\^{e}ncia 3.3: Emula\c{c}\~{a}o \code{tc netem} e Pol\'{i}tica de Encaminhamento}
+
+Na calibra\c{c}\~{a}o do \code{netem.sh} entre zonas (\code{stub-edge-a} $\rightarrow$ \code{stub-edge-b}, 10 pacotes \code{ping} por patamar), os valores reais ficaram sempre a menos de 1~ms do alvo: 0,428~ms (alvo 0~ms), 30,884~ms (alvo 30~ms), 60,676~ms (alvo 60~ms) e 100,658~ms (alvo 100~ms).
+
+De seguida, metemos 100~ms de atraso no enlace direto \code{ISP-A <-> Edge-A}, mantendo o caminho para a Zona~B via \code{Tier-1} sem atraso extra. A Tabela~\ref{tab:exp33-politica} mostra o efeito das pol\'{i}ticas BGP (captura \captura{03}{03}, 1,13~MB, 23 pacotes BGP incluindo \code{ROUTE-REFRESH} tipo~5 gerados por \code{clear bgp ... soft}).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Resultados da Experi\^{e}ncia~3.3: efeito da pol\'{i}tica BGP quando a Zona~A tem 100~ms de atraso (captura \captura{03}{03})}\label{tab:exp33-politica}
+\begin{tabular}{p{3.6cm}p{4.6cm}cc}
+\toprule
+Cen\'{a}rio (100~ms em A) & Mecanismo BGP aplicado & Zona & RTT (ms) \\
+\midrule
+Sem pol\'{i}tica adicional & Sele\c{c}\~{a}o normal (\code{AS\_PATH} 1 vs 3) & Zona~A & 100,484 \\
+Prefer\^{e}ncia local (ISP-A) & \code{local-preference 200} (entrada \code{Tier-1}) & Zona~B & 0,227 \\
+Manipula\c{c}\~{a}o \code{AS\_PATH} (Edge-A) & \eng{as-path prepending} 3$\times$ (len 4 vs 3) & Zona~B & 0,211 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Isto confirma na pr\'{a}tica que o BGP ignora a lat\^{e}ncia: sem pol\'{i}tica, \code{client-a} continuou a ir \`{a} Zona~A a 100,484~ms mesmo tendo a Zona~B dispon\'{i}vel a cerca de 0,22~ms. Tanto subir a \code{local-preference} no ISP como alongar o caminho com \eng{as-path prepending} no Edge-A desviaram logo o tr\'{a}fego e baixaram o RTT em mais de 400 vezes.
+
+\subsection{Experi\^{e}ncia 3.4: Falha Aplicacional e \eng{Health Check} Autom\'{a}tico}
+
+Por fim, test\'{a}mos o que acontece quando o router \code{frr-edge-a} continua ligado mas a aplica\c{c}\~{a}o cai (\code{GET /health} passa a devolver \code{HTTP 503}). Sem \eng{health check}, o BGP n\~{a}o faz ideia de que o servi\c{c}o HTTP morreu e continua a mandar o cliente para a Zona~A a receber erros \code{503} indefinidamente (um \eng{blackhole} de aplica\c{c}\~{a}o).
+
+Com o \code{healthcheck\_bgp.sh} ativo (sonda a cada 1~s, retirada ap\'{o}s 3 falhas seguidas e reposi\c{c}\~{a}o ap\'{o}s 2 respostas \code{200 OK}), fizemos tr\^{e}s ciclos completos de falha e recupera\c{c}\~{a}o (Tabela~\ref{tab:exp34-healthcheck}).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Resultados da Experi\^{e}ncia~3.4: comuta\c{c}\~{a}o autom\'{a}tica em falha aplicacional via \eng{health check} BGP (captura \captura{03}{04})}\label{tab:exp34-healthcheck}
+\begin{tabular}{p{4.4cm}ccc}
+\toprule
+Cen\'{a}rio & Rep. & \eng{Failover} A$\rightarrow$B (s) & Recup. B$\rightarrow$A (s) \\
+\midrule
+Sem \eng{health check}\textsuperscript{*} & 1 & --- & --- \\
+Com \code{healthcheck\_bgp.sh} & 1 & 4,70 & 2,71 \\
+Com \code{healthcheck\_bgp.sh} & 2 & 4,42 & 2,37 \\
+Com \code{healthcheck\_bgp.sh} & 3 & 5,03 & 2,43 \\
+\midrule
+M\'{e}dia (com \eng{health check}) & 3 & 4,72 & 2,50 \\
+\bottomrule
+\multicolumn{4}{l}{\scriptsize \textsuperscript{*}Sem \eng{health check} n\~{a}o h\'{a} desvio: o cliente continua na Zona~A a receber \code{HTTP 503}.}
+\end{tabular}
+\end{table}
+
+Na captura \captura{03}{04} (468~KB) veem-se 38 pacotes HTTP (\code{200 OK} $\rightarrow$ \code{503} $\rightarrow$ \code{200 OK}) ligados a 4 mensagens BGP \code{UPDATE} (retirada e re-an\'{u}ncio). Como cada ciclo do \eng{script} corre \code{docker exec} e a sonda HTTP antes do \code{sleep 1}, cada verifica\c{c}\~{a}o demora cerca de $1\mathrm{~s} + 0{,}5\mathrm{~s}$, o que explica a m\'{e}dia de 4,72~s para retirar a rota (3 ciclos + comando \code{vtysh} + 0,14~s de converg\^{e}ncia) e 2,50~s para voltar atr\'{a}s (2 ciclos). Este mecanismo faz a liga\c{c}\~{a}o direta entre a Camada~1 e o ponto \code{GET /health} do proxy da Camada~2.

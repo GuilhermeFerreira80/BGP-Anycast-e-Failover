@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-16 22:26 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** Proposta visual unificada do relatório final (`Relaório/` + `Relatorio_DD_Grp04.zip`)
+- **Objetivo:** Preparar na branch `rodrigo` uma versão completa e unificada do relatório DD-2627 Grupo 04 (incluindo o trabalho integral das 3 camadas — Guilherme, Rodrigo e Gonçalo) usando o template visual oficial do ISEC (capa com barra vermelha e logótipos ISEC, fonte `TeX Gyre Pagella`, contracapa vermelha, 0 `\textbf` no corpo do texto), escrita em português de Portugal claro, enriquecida com 10 capturas reais (Proxmox VE, painel web *anycast*, HAProxy `/stats`, Wireshark `Cap04-01..03`) e 2 gráficos vetoriais `pgfplots` das Exp. 3.2 e 5.2, sem alterar a pasta partilhada `relatorio/`.
+- **Ficheiros alterados:** `Relaório/` (novo, 31 ficheiros LaTeX + figuras), `Relatorio_DD_Grp04.zip` (novo, pronto a importar no Overleaf), `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:** Compilação validada no Overleaf (`pdfLaTeX`, 54 páginas); inspeção visual página a página confirmou capa limpa, `Lista de abreviaturas` paginada com `longtable` sem cortes, gráfico da Fig. 3.2 dentro dos limites, 37 referências bibliográficas únicas sem duplicados, `Tabela A.1` / `Listagens A.1–A.2` no Anexo A, 0 `\textbf` no corpo do texto e 0 erros na auditoria automática.
+- **Próximo passo:** Revisão conjunta do PDF final pelo Guilherme e pelo Gonçalo para decisão de entrega.
+
 ### 2026-12-10 11:20 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** I3-5, F4-1, F4-4 + aplicação de `REVISAO_CAP4.md` (A1–A3)
 - **Objetivo:** Fechar a parte do Rodrigo nas Fases 3 e 4: (i) aplicar os pontos A1–A3 da revisão do Guilherme (`tempo_recuperacao_ms` em `MEDICOES.csv`, compactação das Tabelas 4.2/4.3 + `\allowbreak` e filtros Wireshark em `capitulo4.tex`); (ii) redigir a secção Rodrigo em `capitulo6.tex` (`I3-5`) com análise ao pacote de `Cap06-02.pcapng` e resultados de `logs/integracao/MEDICOES.csv`; (iii) atualizar o Cap. 1 (`relatorio/Inicio/abstract.tex`, enquadramento Global CDN + tabela consolidada "Utilização de IA" dos 3 elementos) e o Cap. 2 (`relatorio/Capitulos/capitulo2.tex`, proposta alinhada a 3 camadas + Docker Compose, sem `\textbf` nem `\preencher`); (iv) fazer a revisão cruzada do Cap. 5 do Gonçalo em `logs/rodrigo/REVISAO_CAP5.md` (`F4-4`).

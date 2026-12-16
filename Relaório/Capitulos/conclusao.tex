@@ -1,0 +1,35 @@
+% =============================================================================
+% CAPITULO 7 - CONCLUSAO
+% =============================================================================
+\chapter{Conclus\~{a}o}\label{cap:conclusao}
+
+Este projeto tinha como objetivo montar e medir uma \eng{Global CDN} em duas zonas para perceber, na pr\'{a}tica, como manter um servi\c{c}o \eng{web} r\'{a}pido e sem perda de estado quando uma liga\c{c}\~{a}o ou uma zona inteira falha. A maior aprendizagem do trabalho \'{e} que a disponibilidade sentida pelo utilizador n\~{a}o depende s\'{o} de uma camada isolada: resulta da soma dos tempos de dete\c{c}\~{a}o da rede, do \eng{edge} e da base de dados, e tamb\'{e}m de decis\~{o}es de coloca\c{c}\~{a}o de dados (como o \eng{leaseholder}) que passam despercebidas enquanto n\~{a}o h\'{a} falhas.
+
+\section{S\'{i}ntese dos Resultados}
+
+\subsection{Camada de Rede}
+
+O BGP \eng{anycast} encaminhou cada cliente para a sua zona e desviou o tr\'{a}fego quando a Zona~A deixou de anunciar o prefixo (Cap\'{i}tulo~\ref{cap:rede}). Os n\'{u}meros mostraram que o mecanismo de dete\c{c}\~{a}o faz toda a diferen\c{c}a: com sinaliza\c{c}\~{a}o (\code{no network} ou \code{docker stop}), a converg\^{e}ncia foi de 0,14~s com 0 pacotes perdidos; numa falha silenciosa, os \eng{timers} por omiss\~{a}o (60/180~s) pararam o servi\c{c}o cerca de 193~s (1933 pacotes perdidos), os \eng{timers} reduzidos (3/9~s) levaram 11,17~s e o BFD (300~ms $\times$ 3) baixou o corte para 0,99~s (apenas 9 pacotes perdidos). Confirm\'{a}mos tamb\'{e}m que o BGP ignora a lat\^{e}ncia sem pol\'{i}tica expl\'{i}cita (100,484~ms na Zona~A vs cerca de 0,22~ms ap\'{o}s \code{local-preference} ou \eng{as-path prepending}) e que o \eng{health check} retira o an\'{u}ncio em 4,72~s quando a aplica\c{c}\~{a}o morre.
+
+\subsection{Camada CDN \eng{Edge} e IaaS}
+
+No HAProxy~3.0~LTS (Cap\'{i}tulo~\ref{cap:edge}), a cache HTTP reduziu a lat\^{e}ncia m\'{e}dia de 7,06~ms para 5,11~ms, aumentou o d\'{e}bito de 550,90 para 762,34~req/s e eliminou 100\% dos pedidos aos servidores de aplica\c{c}\~{a}o. A afinidade por \eng{cookie} \code{SERVERID} fixou 100\% dos pedidos no mesmo servidor e absorveu a paragem de um n\'{o} com zero erros HTTP (m\'{e}dia pontual de 59,11~ms pelo \code{timeout connect 1s}). Quando caem todos os servidores da zona, o ponto \code{GET /health} passa a \code{503} em 4,58~s, sinalizando o BGP. A medi\c{c}\~{a}o real no Azure entre Madrid e Vars\'{o}via (42,39~ms de RTT ICMP e 84,01~ms de TTFB HTTP) validou que os atrasos de 30--60~ms emulados com \code{tc netem} s\~{a}o realistas.
+
+\subsection{Camada de Aplica\c{c}\~{a}o e Integra\c{c}\~{a}o}
+
+A compara\c{c}\~{a}o entre bases de dados (Cap\'{i}tulo~\ref{cap:app}) demonstrou o modelo PACELC ao vivo: sem falhas, o Redis respondeu em cerca de 2~ms com atraso de replica\c{c}\~{a}o de meio RTT (30,264~ms a 60~ms), enquanto o CockroachDB deu consist\^{e}ncia imediata custando entre 0 e 5~RTT conforme a posi\c{c}\~{a}o do \eng{leaseholder}. Numa parti\c{c}\~{a}o de rede, o Redis entrou em \eng{split-brain} e perdeu 821 a 829 escritas j\'{a} confirmadas, ao passo que o CockroachDB n\~{a}o perdeu nenhuma, parando escritas no lado sem maioria durante 32,3--32,5~s.
+
+No ensaio integrado (Cap\'{i}tulo~\ref{cap:integracao}, 60~ms de RTT, tamb\'{e}m validado na nuvem Proxmox~VE do DEIS), o carrinho sobreviveu intacto nas quatro falhas: 1,64~s nas falhas de enlace com BFD em regime est\'{a}vel, 11,41~s na paragem total da aplica\c{c}\~{a}o da Zona~A (cadeia HAProxy $\rightarrow$ \eng{health check} $\rightarrow$ BGP) e 8,69~s na primeira repeti\c{c}\~{a}o quando o \eng{leaseholder} estava na zona isolada.
+
+\section{Reflex\~{a}o Cr\'{i}tica e Trabalho Futuro}
+
+Definir cedo o contrato de interfaces permitiu que os tr\^{e}s colegas trabalhassem em paralelo e juntassem tudo no fim sem reescrever a l\'{o}gica das camadas. Ao mesmo tempo, a integra\c{c}\~{a}o e as revis\~{o}es cruzadas revelaram detalhes reais que n\~{a}o apareciam nos testes isolados: o peso da posi\c{c}\~{a}o do \eng{leaseholder} no tempo de \eng{failover}, a limita\c{c}\~{a}o do \code{statement\_timeout} durante transfer\^{e}ncia de concess\~{a}o, fins de linha CRLF que impediam o arranque dos routers num computador e corridas inv\'{a}lidas do Docker Desktop que foram marcadas e repetidas sem apagar os dados originais.
+
+Como limita\c{c}\~{o}es assumidas, todas as zonas correram no mesmo computador com atraso emulado fixo, alguns ensaios tiveram poucas repeti\c{c}\~{o}es e, com apenas duas zonas, a queda da Zona~B deixa o CockroachDB sem qu\'{o}rum. Como trabalho futuro, destacam-se:
+
+\begin{itemize}
+    \item Adicionar uma terceira zona (ou um n\'{o} \'{a}rbitro) para tolerar a queda de qualquer zona sem perder qu\'{o}rum.
+    \item Adicionar um \eng{timeout} ao n\'{i}vel do pedido HTTP na aplica\c{c}\~{a}o e afinar os intervalos do HAProxy e do \code{healthcheck\_bgp.sh} para baixar a interrup\c{c}\~{a}o de 11,41~s.
+    \item Testar o Redis com \code{min-replicas-to-write} e \code{min-replicas-max-lag} para medir a redu\c{c}\~{a}o de perdas em parti\c{c}\~{a}o.
+    \item Avaliar ECMP e o efeito do desvio \eng{anycast} a meio de transfer\^{e}ncias TCP longas, bem como repetir o ensaio integrado completo diretamente em VMs IaaS em regi\~{o}es distintas.
+\end{itemize}

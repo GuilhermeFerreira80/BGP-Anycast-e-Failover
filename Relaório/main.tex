@@ -1,0 +1,139 @@
+\documentclass{Setup/template_isec_class}
+
+% Template oficial ISEC (tipo de letra TeX Gyre Pagella via tgpagella)
+%--------------------------------------
+\usepackage{Setup/template_isec_package}
+%--------------------------------------
+
+% Pacotes e macros adicionais do projeto DD-2627 Grp04
+\usepackage{extras}
+%--------------------------------------
+
+\begin{document}
+
+%--------------------------------------
+% Titulo e autores nos cabecalhos de pagina
+\newcommand{\titulotrabalho}{\footnotesize Global CDN: BGP Anycast, CDN Edge e Estado Distribu\'{i}do para Alta Disponibilidade}
+\newcommand{\autorestrabalho}{\footnotesize Guilherme Marques Ferreira, Rodrigo Miguel Coimbras Andrade e Gon\c{c}alo Neves Fresco}
+%--------------------------------------
+
+\pagestyle{empty}
+
+% Capa oficial no estilo visual ISEC (barra vermelha + logos ISEC)
+\input{Inicio/capa}
+
+%--------------------------------------
+% Cabecalhos e rodapes (fiel ao PDF de referencia: linha fina no topo e pagina ao centro)
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead{}
+\fancyhead[CO]{\nouppercase{\truncate{\headwidth}{\titulotrabalho}}}
+\fancyhead[CE]{\nouppercase{\autorestrabalho}}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyfoot{}
+\fancyfoot[CO,CE]{\thepage}
+\setlength{\headheight}{14.5pt}
+\fancypagestyle{plain}{%
+    \fancyhf{}%
+    \renewcommand{\headrulewidth}{0pt}%
+    \fancyfoot[CO,CE]{\thepage}%
+}
+%--------------------------------------
+
+% --- PARTE PRE-TEXTUAL (Numeracao Romana: i, ii, iii...) ---
+\pagenumbering{roman}
+
+% Resumo (PT-PT)
+\phantomsection
+\addcontentsline{toc}{chapter}{Resumo}
+\input{Inicio/resumo}
+
+\newpage
+
+% Abstract (EN)
+\phantomsection
+\addcontentsline{toc}{chapter}{Abstract}
+\input{Inicio/abstract}
+
+\newpage
+
+\renewcommand{\contentsname}{Conte\'{u}do}
+\renewcommand{\listtablename}{Lista de Tabelas}
+\renewcommand{\listfigurename}{Lista de Figuras}
+
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice}
+\tableofcontents
+
+\newpage
+
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice de tabelas}
+\listoftables
+
+\newpage
+
+\phantomsection
+\addcontentsline{toc}{chapter}{\'{I}ndice de figuras}
+\listoffigures
+
+\newpage
+
+% Lista de abreviaturas
+\phantomsection
+\addcontentsline{toc}{chapter}{Lista de abreviaturas}
+\input{Inicio/lista_acronimos}
+
+% --- CORPO DO TRABALHO (Numeracao Arabe: 1, 2, 3...) ---
+\newpage
+\pagenumbering{arabic}
+
+% Capitulo 1 - Introducao (inclui declaracao de utilizacao de IA)
+\input{Capitulos/introducao}
+
+% Capitulo 2 - Proposta e Arquitetura Global
+\input{Capitulos/proposta}
+
+% Capitulo 3 - Camada de Rede: BGP Anycast e Failover
+\input{Capitulos/camada_rede}
+
+% Capitulo 4 - Camada CDN Edge: Caching, Stickiness e IaaS
+\input{Capitulos/camada_edge}
+
+% Capitulo 5 - Camada de Aplicacao e Estado Distribuido
+\input{Capitulos/camada_app}
+
+% Capitulo 6 - Integracao e Failover Ponta a Ponta
+\input{Capitulos/integracao}
+
+% Capitulo 7 - Conclusao
+\input{Capitulos/conclusao}
+
+\newpage
+
+% Referencias bibliograficas (estilo numerico IEEEtran)
+\phantomsection
+\addcontentsline{toc}{chapter}{Refer\^{e}ncias bibliogr\'{a}ficas}
+\renewcommand{\bibname}{Refer\^{e}ncias bibliogr\'{a}ficas}
+\bibliographystyle{IEEEtran}
+\bibliography{bibliografia}
+
+\newpage
+
+% Anexos
+\phantomsection
+\addcontentsline{toc}{chapter}{Anexos}
+\chapter*{Anexos}
+
+\newcommand{\tituloanexoA}{Estrutura do Reposit\'{o}rio, Capturas e Reprodu\c{c}\~{a}o}
+\phantomsection
+\addcontentsline{toc}{section}{Anexo A -- \tituloanexoA}
+\input{Anexos/apendiceA}
+
+\newpage
+\thispagestyle{empty}
+
+% Ultima pagina oficial do template ISEC
+\input{Setup/ultima_pagina}
+
+\end{document}

@@ -1,0 +1,60 @@
+% Capa oficial no estilo visual do PDF de referencia ISEC (barra vermelha + logos ISEC)
+% Nota: usa fonte sem serifa Helvetica/Arial (qhv) na capa, igual ao modelo oficial ISEC.
+\begin{titlepage}
+\thispagestyle{empty}
+\null
+\begin{tikzpicture}[remember picture, overlay]
+    % Barra lateral esquerda na cor institucional IsecVermelho (6.8 cm de largura)
+    \fill[IsecVermelho] (current page.north west) rectangle ([xshift=6.8cm]current page.south west);
+
+    % Linha divisoria fina no limite direito da barra vermelha (como na capa do PDF)
+    \draw[color=blue!35!black!45, line width=0.6pt]
+        ([xshift=6.8cm]current page.north west) -- ([xshift=6.8cm]current page.south west);
+
+    % Logotipo oficial branco do ISEC na parte inferior da barra vermelha
+    \node[anchor=south, inner sep=0pt] at ([xshift=3.4cm, yshift=2.2cm]current page.south west) {%
+        \includegraphics[width=5.0cm]{Setup/isec-logo-branco.png}%
+    };
+
+    % Logotipo oficial a cores do ISEC no topo da coluna direita
+    \node[anchor=north west, inner sep=0pt] at ([xshift=7.6cm, yshift=-1.6cm]current page.north west) {%
+        \includegraphics[width=5.6cm]{Setup/isec-logo-cor.png}%
+    };
+
+    % Bloco principal de texto da capa (alinhado com o estilo do PDF de referencia)
+    \node[anchor=north west, inner sep=0pt, text width=11.8cm, align=left]
+        at ([xshift=7.6cm, yshift=-6.4cm]current page.north west) {%
+        \fontfamily{qhv}\selectfont
+        {\fontsize{10.5}{14}\selectfont
+            DEPARTAMENTO DE / DEPARTMENT OF\\
+            ENGENHARIA INFORM\'{A}TICA E DE SISTEMAS}\\[1.3cm]
+
+        {\fontsize{13.5}{18}\selectfont\bfseries\raggedright
+            Global CDN: BGP Anycast, CDN Edge\\
+            e Estado Distribu\'{i}do para Alta Disponibilidade}\\[0.45cm]
+
+        {\fontsize{10}{13}\selectfont
+            Projeto Aut\'{o}nomo --- Grupo 04 (DD-2627)\\
+            Unidade Curricular: Disponibilidade e Desempenho\\
+            Licenciatura em Engenharia Inform\'{a}tica}\\[1.2cm]
+
+        {\fontsize{9}{11}\selectfont Autor / Author}\\[0.2cm]
+        {\fontsize{10.5}{13.5}\selectfont\bfseries
+            Guilherme Marques Ferreira\\
+            \textcolor{blue}{\underline{a2024133874@isec.pt}}\\[0.25cm]
+            Rodrigo Miguel Coimbras Andrade\\
+            \textcolor{blue}{\underline{a2023128407@isec.pt}}\\[0.25cm]
+            Gon\c{c}alo Neves Fresco\\
+            \textcolor{blue}{\underline{a2024139328@isec.pt}}}\\[1.2cm]
+
+        {\fontsize{9}{11}\selectfont Orientador / Supervisor}\\[0.15cm]
+        {\fontsize{10.5}{13.5}\selectfont\bfseries
+            Lu\'{i}s Eduardo Faria dos Santos}%
+    };
+
+    % Local e data no fundo da coluna direita (como no PDF de referencia)
+    \node[anchor=south west, inner sep=0pt] at ([xshift=7.6cm, yshift=2.2cm]current page.south west) {%
+        \fontfamily{qhv}\fontsize{10}{12}\selectfont Coimbra, Dezembro 2026%
+    };
+\end{tikzpicture}
+\end{titlepage}

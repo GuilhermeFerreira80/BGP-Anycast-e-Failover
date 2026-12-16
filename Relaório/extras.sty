@@ -1,0 +1,102 @@
+%%--------------------------------------
+% extras.sty — Pacotes e macros do projeto DD-2627 Grp04 (Template Oficial ISEC)
+% Preserva integralmente o visual do template ISEC e a fonte TeX Gyre Pagella.
+%%--------------------------------------
+
+% Hipertexto, links e bookmarks PDF numerados (obrigatorio para Adobe Reader)
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+    breaklinks=true,
+    bookmarksnumbered=true,
+    pdftitle={Global CDN: BGP Anycast, CDN Edge e Estado Distribuido para Alta Disponibilidade},
+    pdfauthor={Guilherme Marques Ferreira; Rodrigo Miguel Coimbras Andrade; Goncalo Neves Fresco},
+    pdfsubject={Disponibilidade e Desempenho (DD-2627) - Grupo 04 (DEIS/ISEC)}
+}
+\usepackage[open=true,numbered]{bookmark}
+\usepackage{notoccite}
+
+% Legendas (tabelas por cima, figuras por baixo)
+\usepackage{caption}
+\usepackage{subcaption}
+\captionsetup{
+    font=small,
+    labelsep=endash,
+    justification=centering
+}
+\captionsetup[table]{position=above}
+\captionsetup[figure]{position=below}
+
+% Tabelas, matematica basica e listas
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=3pt, parsep=0pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.08}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+
+% Avanco da primeira linha dos paragrafos (alinhado com o aspeto do PDF de referencia)
+\usepackage{indentfirst}
+\setlength{\parindent}{0.75cm}
+\setlength{\parskip}{5pt plus 1pt}
+
+% Diagramas vetoriais em TikZ e graficos de dados em pgfplots
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% Formatacao de codigo-fonte e comandos
+\usepackage{listings}
+\definecolor{codebg}{RGB}{246, 248, 250}
+\definecolor{codeframe}{RGB}{208, 215, 222}
+
+\renewcommand{\lstlistingname}{Listagem}
+\renewcommand{\lstlistlistingname}{\'{I}ndice de listagens}
+
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    basicstyle=\ttfamily\scriptsize,
+    breaklines=true,
+    breakatwhitespace=true,
+    showstringspaces=false,
+    columns=fullflexible,
+    keepspaces=true,
+    tabsize=4,
+    captionpos=b,
+    aboveskip=6pt,
+    belowskip=6pt,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    literate=
+        {á}{{\'a}}1 {à}{{\`a}}1 {ã}{{\~a}}1 {â}{{\^a}}1
+        {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+        {ó}{{\'o}}1 {õ}{{\~o}}1 {ô}{{\^o}}1
+        {ú}{{\'u}}1 {ç}{{\c{c}}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ç}{{\c{C}}}1
+        {—}{{---}}1
+}
+
+% Macros semanticas do projeto
+% \eng{...}      -> termos em ingles em italico
+% \code{...}     -> comandos, caminhos, IPs, cabecalhos e nomes de contentores
+% \captura{XX}{NN} -> padrao oficial de capturas Wireshark do Grupo 04
+\newcommand{\grupoXY}{04}
+\newcommand{\eng}[1]{\textit{#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\captura}[2]{\texttt{DD-2627-\allowbreak Proj-\allowbreak Grp\grupoXY-\allowbreak Cap#1-\allowbreak #2.pcapng}}
+
+% Evitar linhas orfas e viuvas
+\widowpenalty=10000
+\clubpenalty=10000
