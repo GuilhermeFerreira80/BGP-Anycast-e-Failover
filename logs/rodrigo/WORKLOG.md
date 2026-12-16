@@ -8,7 +8,7 @@
 ### 2026-12-16 22:26 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** Proposta visual unificada do relatório final (`Relaório/` + `Relatorio_DD_Grp04.zip`)
 - **Objetivo:** Preparar na branch `rodrigo` uma versão completa e unificada do relatório DD-2627 Grupo 04 (incluindo o trabalho integral das 3 camadas — Guilherme, Rodrigo e Gonçalo) usando o template visual oficial do ISEC (capa com barra vermelha e logótipos ISEC, fonte `TeX Gyre Pagella`, contracapa vermelha, 0 `\textbf` no corpo do texto), escrita em português de Portugal claro, enriquecida com 10 capturas reais (Proxmox VE, painel web *anycast*, HAProxy `/stats`, Wireshark `Cap04-01..03`) e 2 gráficos vetoriais `pgfplots` das Exp. 3.2 e 5.2, sem alterar a pasta partilhada `relatorio/`.
-- **Ficheiros alterados:** `Relaório/` (novo, 31 ficheiros LaTeX + figuras), `Relatorio_DD_Grp04.zip` (novo, pronto a importar no Overleaf), `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Ficheiros alterados:** `Relaório/` (novo, 31 ficheiros LaTeX + figuras + `DD-2627-Proj-Grp04-Relatorio.pdf` compilado de 54 páginas), `Relatorio_DD_Grp04.zip` (novo, pronto a importar no Overleaf), `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
 - **Validação / Resultado:** Compilação validada no Overleaf (`pdfLaTeX`, 54 páginas); inspeção visual página a página confirmou capa limpa, `Lista de abreviaturas` paginada com `longtable` sem cortes, gráfico da Fig. 3.2 dentro dos limites, 37 referências bibliográficas únicas sem duplicados, `Tabela A.1` / `Listagens A.1–A.2` no Anexo A, 0 `\textbf` no corpo do texto e 0 erros na auditoria automática.
 - **Próximo passo:** Revisão conjunta do PDF final pelo Guilherme e pelo Gonçalo para decisão de entrega.
 
