@@ -6,6 +6,16 @@
 ---
 
 ### 2026-12-16 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa:** guião da apresentação v5, diapositivo a diapositivo.
+- **Ficheiros adicionados:** `apresentacao/DD-2627-Grp04-Guiao-Apresentacao-v5.md` e `.pdf` (30 páginas).
+- **Conteúdo:**
+  - feito a partir do conteúdo visível dos 24 diapositivos (sem as notas antigas do PPTX);
+  - orador de cada diapositivo: introdução 1–3 Rodrigo, 4–5 Gonçalo, 6–8 Guilherme; demonstrações 20 Rodrigo, 21 Gonçalo, 22 Guilherme;
+  - discurso fluido com tempo aproximado e teoria essencial para estudo;
+  - títulos sugeridos para os diapositivos 20–22.
+- **Pendentes na v5:** «Europa/América» no diapositivo 6; «maioria ou empate» no 23; «após o arranque» no 10; «0,65 s» no 21.
+
+### 2026-12-16 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa:** publicar a versão final da apresentação.
 - **Ficheiros adicionados:** `apresentacao/DD-2627-Grp04-Apresentacao-v5.pptx` (24 diapositivos, editada em conjunto com o Guilherme) e `apresentacao/DD-2627-Grp04-Apresentacao-v5.pdf`.
 - **Verificação rápida:** já indica 4 sessões eBGP e a analogia do número de encomenda no diapositivo do SESSIONID. Ainda têm «Orador: (por atribuir)» nas notas dos primeiros diapositivos, a nota do SESSIONID ainda fala do bengaleiro, e os títulos das demonstrações mantêm «EXP. 1/2/3».
