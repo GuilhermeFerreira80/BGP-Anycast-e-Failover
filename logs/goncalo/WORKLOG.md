@@ -5,6 +5,11 @@
 
 ---
 
+### 2026-12-16 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa:** publicar a versão final da apresentação.
+- **Ficheiros adicionados:** `apresentacao/DD-2627-Grp04-Apresentacao-v5.pptx` (24 diapositivos, editada em conjunto com o Guilherme) e `apresentacao/DD-2627-Grp04-Apresentacao-v5.pdf`.
+- **Verificação rápida:** já indica 4 sessões eBGP e a analogia do número de encomenda no diapositivo do SESSIONID. Ainda têm «Orador: (por atribuir)» nas notas dos primeiros diapositivos, a nota do SESSIONID ainda fala do bengaleiro, e os títulos das demonstrações mantêm «EXP. 1/2/3».
+
 ### 2026-12-15 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa:** juntar ao repositório os materiais de estudo e o guião da apresentação v4.
 - **Ficheiros adicionados em `apresentacao/`:**
