@@ -5,6 +5,13 @@
 
 ---
 
+### 2026-12-17 10:15 — [rodrigo] — Rodrigo Andrade (com Antigravity)
+- **Tarefa (ID do plano):** Preparação da apresentação oral e alinhamento do guião com a `v5` (24 diapositivos)
+- **Objetivo:** Alinhar o guião da apresentação (`v4`, 28 slides) com a versão final do PowerPoint (`DD-2627-Grp04-Apresentacao-v5.pptx`, 24 slides), corrigindo numeração, passagens de palavra, enquadramento da Integração (Slide 19 esq.), abertura da Demo 1 (Slide 20), detalhes dos Slides 3, 14, 15 e 22, e exportar a versão final em PDF (`DD-2627-Grp04-Guiao-Apresentacao-v5.pdf`), publicando o pacote de estudo e apresentação na branch `rodrigo`.
+- **Ficheiros alterados:** `logs/rodrigo/estudo_apresentacao/DD-2627-Grp04-Guiao-Apresentacao-v5.md` (novo), `logs/rodrigo/estudo_apresentacao/DD-2627-Grp04-Guiao-Apresentacao-v5.pdf` (novo), restantes materiais em `logs/rodrigo/estudo_apresentacao/` e `logs/rodrigo/GUIA_DEFESA_RODRIGO.pdf` (sem incluir ficheiros temporários de bloqueio `~$*`), `logs/rodrigo/WORKLOG.md`, `logs/rodrigo/REGISTO_IA.md`.
+- **Validação / Resultado:** Todos os 24 slides de `DD-2627-Grp04-Apresentacao-v5.pptx` (texto e notas de orador) verificados contra `DD-2627-Grp04-Guiao-Apresentacao-v5.md`; PDF gerado com 426 KB e revisto pelo aluno.
+- **Próximo passo:** Ensaio da apresentação oral com o Guilherme e o Gonçalo.
+
 ### 2026-12-16 22:26 — [rodrigo] — Rodrigo Andrade (com Antigravity)
 - **Tarefa (ID do plano):** Proposta visual unificada do relatório final (`Relaório/` + `Relatorio_DD_Grp04.zip`)
 - **Objetivo:** Preparar na branch `rodrigo` uma versão completa e unificada do relatório DD-2627 Grupo 04 (incluindo o trabalho integral das 3 camadas — Guilherme, Rodrigo e Gonçalo) usando o template visual oficial do ISEC (capa com barra vermelha e logótipos ISEC, fonte `TeX Gyre Pagella`, contracapa vermelha, 0 `\textbf` no corpo do texto), escrita em português de Portugal claro, enriquecida com 10 capturas reais (Proxmox VE, painel web *anycast*, HAProxy `/stats`, Wireshark `Cap04-01..03`) e 2 gráficos vetoriais `pgfplots` das Exp. 3.2 e 5.2, sem alterar a pasta partilhada `relatorio/`.
