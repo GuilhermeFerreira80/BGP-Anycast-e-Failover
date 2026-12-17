@@ -1,0 +1,245 @@
+% =============================================================================
+% CAPITULO 5 - CAMADA DE APLICACAO E ESTADO DISTRIBUIDO
+% =============================================================================
+\chapter{Camada de Aplica\c{c}\~{a}o e Estado Distribu\'{i}do}\label{cap:app}
+
+As duas primeiras camadas garantem que os pedidos chegam a uma zona viva e a um servidor saud\'{a}vel, mas n\~{a}o guardam os dados do utilizador. Se algu\'{e}m cria um carrinho de compras na Zona~A e a liga\c{c}\~{a}o dessa zona cai, esse carrinho tem de continuar l\'{a} quando o BGP desvia o tr\'{a}fego para a Zona~B. Este cap\'{i}tulo trata da terceira camada: uma aplica\c{c}\~{a}o \eng{web} sem estado local apoiada numa base de dados replicada entre as duas zonas, medindo o pre\c{c}o dessa replica\c{c}\~{a}o em lat\^{e}ncia, atraso de propaga\c{c}\~{a}o, indisponibilidade e perda de escritas.
+
+\section{Replica\c{c}\~{a}o, Consenso e Teoremas CAP e PACELC}\label{sec:app:teoria}
+
+Na replica\c{c}\~{a}o prim\'{a}rio-r\'{e}plica tradicional, um servidor aceita as escritas e envia-as \`{a}s r\'{e}plicas. Na replica\c{c}\~{a}o ass\'{i}ncrona, o prim\'{a}rio confirma logo ao cliente e s\'{o} depois envia os dados \`{a} r\'{e}plica (\'{e} r\'{a}pido, mas arrisca perder dados se cair antes de replicar); na replica\c{c}\~{a}o s\'{i}ncrona, espera primeiro pela confirma\c{c}\~{a}o dos outros n\'{o}s~\cite{app:kleppmann2017}.
+
+O teorema CAP (Brewer, 2000; provado por Gilbert e Lynch, 2002) diz que, quando ocorre uma parti\c{c}\~{a}o de rede entre zonas, um sistema distribu\'{i}do tem de escolher entre consist\^{e}ncia forte (CP --- recusar escritas no lado isolado para n\~{a}o divergir) e disponibilidade total (AP --- continuar a aceitar escritas dos dois lados, aceitando consist\^{e}ncia eventual)~\cite{app:brewer2000,app:gilbert2002,app:decandia2007,app:vogels2009,app:brewer2012}. Abadi estendeu esta ideia no modelo PACELC~\cite{app:abadi2012}: mesmo quando n\~{a}o h\'{a} parti\c{c}\~{a}o (E, \eng{else}), existe sempre uma troca entre lat\^{e}ncia (L) e consist\^{e}ncia (C), porque confirmar uma escrita noutra zona custa pelo menos um RTT.
+
+Neste projeto compar\'{a}mos diretamente duas fam\'{i}lias opostas:
+
+\begin{itemize}
+    \item Redis~7.4 com Sentinel (perfil PA/EL): o prim\'{a}rio confirma logo em mem\'{o}ria e replica de forma ass\'{i}ncrona~\cite{app:redisrepl}. Se o prim\'{a}rio ficar inacess\'{i}vel durante \code{down-after-milliseconds} (5000~ms), a maioria das sentinelas promove uma r\'{e}plica~\cite{app:redissentinel}. Numa parti\c{c}\~{a}o de rede, sem as op\c{c}\~{o}es restritivas \code{min-replicas-to-write}, o prim\'{a}rio antigo continua a aceitar escritas do seu lado (\eng{split-brain}) e perde tudo quando a rede volta e \'{e} despromovido.
+    \item CockroachDB~v24.3.5 (perfil PC/EC): divide os dados em intervalos (\eng{ranges}) replicados com o algoritmo de consenso Raft~\cite{app:ongaro2014,app:taft2020}. Uma escrita s\'{o} \'{e} confirmada quando est\'{a} gravada na maioria dos n\'{o}s (2 em 3). Al\'{e}m do l\'{i}der Raft, cada intervalo tem um \eng{leaseholder} que coordena leituras e escritas~\cite{app:crdbrepl}; se uma escrita vier da zona sem o \eng{leaseholder}, tem de atravessar a WAN. Tamb\'{e}m avali\'{a}mos o Galera Cluster~\cite{app:galera}, mas descart\'{a}mo-lo porque com duas zonas tinha comportamento parecido ao CockroachDB.
+\end{itemize}
+
+Antes dos testes formul\'{a}mos tr\^{e}s hip\'{o}teses: (H1) no Redis o atraso de replica\c{c}\~{a}o cresce com meio RTT sem afetar a escrita, enquanto no CockroachDB a visibilidade \'{e} imediata mas a escrita cresce com o RTT; (H2) ao matar o prim\'{a}rio Redis perdem-se escritas recentes, ao passo que o CockroachDB n\~{a}o perde nenhuma; e (H3) numa parti\c{c}\~{a}o, o lado minorit\'{a}rio do CockroachDB bloqueia escritas enquanto o Redis aceita nos dois lados com diverg\^{e}ncia.
+
+\section{Arquitetura da Camada e Gui\~{a}o do Laborat\'{o}rio}\label{sec:app:arquitetura}
+
+A aplica\c{c}\~{a}o em \code{app/service/} usa FastAPI com \code{uvicorn} na porta~8000 e implementa a API do contrato (Tabela~\ref{tab:app:api}). N\~{a}o guarda estado em mem\'{o}ria: l\^{e} o \eng{cookie} \code{SESSIONID}, grava tudo na base de dados escolhida via \code{STATE\_BACKEND} (\code{RedisStore} ou \code{CockroachStore}) e devolve \code{X-App-Node}, \code{X-Zone}, \code{Server-Timing} e \code{Cache-Control}. No CockroachDB definimos \code{statement\_timeout} de 2~s para que, sem qu\'{o}rum, a aplica\c{c}\~{a}o responda \code{503} em vez de ficar bloqueada indefinidamente.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Pontos de acesso da aplica\c{c}\~{a}o FastAPI conforme o contrato de interfaces}\label{tab:app:api}
+\begin{tabular}{>{\ttfamily}l p{9.5cm}}
+\toprule
+Pedido & Comportamento \\
+\midrule
+GET /health & \code{200} se a base de dados responde, \code{503} caso contr\'{a}rio (usado pelo \eng{edge}). \\
+GET /api/whoami & Identifica o n\'{o} aplicacional e a zona que responderam. \\
+GET /api/cart & Devolve o carrinho de compras associado ao \eng{cookie} \code{SESSIONID}. \\
+POST /api/cart/items & Acrescenta \code{\{"item", "qty"\}} ao carrinho e devolve \code{201}. \\
+DELETE /api/cart & Limpa o carrinho (\code{204}). \\
+GET /static/... & Ficheiros est\'{a}ticos com \code{Cache-Control: public, max-age=3600}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No ambiente isolado (\code{app/docker-compose.yml}), um contentor \code{wan} liga a Zona~A (\code{172.16.1.0/24}) \`{a} Zona~B (\code{172.16.2.0/24}) e aplica o \code{tc netem}~\cite{tc:netem} com a mesma conven\c{c}\~{a}o de RTT (0, 30, 60 e 100~ms). Como s\'{o} existem duas zonas e 3 r\'{e}plicas, coloc\'{a}mos deliberadamente a maioria na Zona~B (2 n\'{o}s CockroachDB e 2 sentinelas) e fix\'{a}mos \code{lease\_preferences='[[+region=zona-b]]'} na base de dados \code{cdn}. A Figura~\ref{fig:app:topologia} e a Tabela~\ref{tab:app:nos} resumem a topologia.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.92\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=4mm and 6mm,
+  caixa/.style={draw, rounded corners=2pt, minimum width=2.3cm, minimum height=6mm, font=\scriptsize, align=center},
+  app/.style={caixa, fill=blue!8},
+  bd/.style={caixa, fill=orange!12},
+  rd/.style={caixa, fill=red!8},
+  zona/.style={draw, dashed, rounded corners=4pt, inner sep=6pt},
+  >=Stealth]
+  \node[app] (a1) {app-a1 .1.21};
+  \node[app, below=of a1] (a2) {app-a2 .1.22};
+  \node[bd, below=of a2] (dba1) {db-a1 .1.31};
+  \node[rd, below=of dba1] (ra1) {redis-a1 .1.35\\(prim\'{a}rio)};
+  \node[rd, below=of ra1] (sa1) {sentinel-a1 .1.36};
+  \node[zona, fit=(a1)(sa1), label=above:{\small Zona A -- 172.16.1.0/24}] (za) {};
+  \node[caixa, fill=gray!15, right=2.2cm of dba1, minimum width=1.8cm, minimum height=1.6cm] (wan) {wan\\.1.1 \,|\, .2.1\\[2pt]\texttt{tc netem}\\RTT 0--100 ms};
+  \node[app, anchor=west] (b1) at ($(wan.east |- a1.west)+(2.2cm,0)$) {app-b1 .2.21};
+  \node[app, below=of b1] (b2) {app-b2 .2.22};
+  \node[bd, below=of b2] (dbb1) {db-b1 .2.31\\db-b2 .2.32};
+  \node[rd, below=of dbb1] (rb1) {redis-b1 .2.35\\(r\'{e}plica)};
+  \node[rd, below=of rb1] (sb1) {sentinel-b1 .2.36\\sentinel-b2 .2.37};
+  \node[zona, fit=(b1)(sb1), label=above:{\small Zona B -- 172.16.2.0/24}] (zb) {};
+  \draw[<->, thick] (za.east |- wan) -- (wan.west);
+  \draw[<->, thick] (wan.east) -- (zb.west |- wan);
+\end{tikzpicture}%
+}
+\caption{Topologia isolada da Camada~3 com duas zonas ligadas pelo contentor \code{wan}}\label{fig:app:topologia}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Distribui\c{c}\~{a}o dos contentores da Camada~3 (maioria de qu\'{o}rum na Zona~B)}\label{tab:app:nos}
+\begin{tabular}{p{2.7cm} p{2.4cm} p{2.6cm} p{5.2cm}}
+\toprule
+Fun\c{c}\~{a}o & Zona~A & Zona~B & Observa\c{c}\~{a}o \\
+\midrule
+Aplica\c{c}\~{a}o & \code{app-a1}, \code{app-a2} & \code{app-b1}, \code{app-b2} & Portas 8011, 8012, 8021, 8022 no anfitri\~{a}o. \\
+CockroachDB v24.3.5 & \code{db-a1} & \code{db-b1}, \code{db-b2} & \code{--locality=region=zona-a|zona-b}. \\
+Redis 7.4 & \code{redis-a1} (prim.) & \code{redis-b1} (r\'{e}plica) & Replica\c{c}\~{a}o ass\'{i}ncrona. \\
+Redis Sentinel & \code{sentinel-a1} & \code{sentinel-b1}, \code{b2} & Qu\'{o}rum~2, \code{down-after} 5000~ms. \\
+Router inter-zona & \multicolumn{2}{l}{\code{wan} (\code{172.16.1.1} / \code{172.16.2.1})} & \code{tc netem} nas duas interfaces. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Os \eng{scripts} em \code{scripts/app/} levantam o ambiente (\code{zonas.sh up}), validam o contrato (\code{smoke\_test.py}), configuram o atraso (\code{netem.sh set 60}) e executam as Experi\^{e}ncias~5.1, 5.2 e~5.3 gravando automaticamente em \code{logs/goncalo/MEDICOES.csv} e capturando pacotes nas \eng{bridges} com \code{dumpcap} (\captura{05}{01} a \captura{05}{03}). Na calibra\c{c}\~{a}o do \code{netem} (\code{ping} de \code{app-a1} para \code{db-b1}), o erro foi inferior a 0,3~ms em todos os patamares: 0,087~ms (0~ms), 30,178~ms (30~ms), 60,282~ms (60~ms) e 100,168~ms (100~ms).
+
+\section{Resultados e Discuss\~{a}o}\label{sec:app:resultados}
+
+Os valores das Experi\^{e}ncias~5.1 e~5.2 s\~{a}o medianas de 30 repeti\c{c}\~{o}es por ponto, vindas de \code{logs/goncalo/MEDICOES.csv}.
+
+\subsection{Experi\^{e}ncia 5.1: Atraso de Replica\c{c}\~{a}o entre Zonas}\label{sec:app:res51}
+
+Um cliente escreve um artigo em \code{app-a1} (Zona~A) e logo a seguir l\^{e} repetidamente em \code{app-b1} (Zona~B) at\'{e} a escrita aparecer (Tabela~\ref{tab:app:exp51}).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Exp.~5.1: atraso at\'{e} a Zona~B ver a escrita / lat\^{e}ncia de escrita (mediana, ms)}\label{tab:app:exp51}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l r r r r}
+\toprule
+Variante & RTT 0 & RTT 30 & RTT 60 & RTT 100 \\
+\midrule
+Redis & 1,423 / 2,219 & 15,194 / 2,006 & 30,264 / 1,893 & 50,272 / 1,879 \\
+CockroachDB, \eng{lease} em B & 2,671 / 9,084 & 2,866 / 130,394 & 2,842 / 250,434 & 2,991 / 411,072 \\
+CockroachDB, \eng{lease} em A & 2,925 / 7,496 & 33,941 / 68,445 & 63,853 / 128,094 & 104,011 / 207,961 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+No Redis, escrever demora sempre cerca de 2~ms, mas a Zona~B s\'{o} v\^{e} os dados passado cerca de meio RTT (15, 30 e 50~ms --- o tempo de ida do comando pela WAN). At\'{e} l\'{a}, v\'{a}rias leituras na Zona~B devolvem o carrinho desatualizado (entre 22 e 37 leituras a 60~ms), o que se confirma na captura \captura{05}{01}, onde o \code{HINCRBY} aparece na Zona~B cerca de 30,2~ms depois de chegar a \code{redis-a1}. No CockroachDB, a escrita esteve sempre vis\'{i}vel logo na primeira leitura nas 360 medi\c{c}\~{o}es, mas pagou-se esse rigor na lat\^{e}ncia: com \eng{lease} em B, escrever a partir de A custou cerca de 4~RTT (130, 250 e 411~ms); com \eng{lease} em A, escrever em A custou cerca de 2~RTT, mas ler em B passou a custar 1~RTT (34, 64 e 104~ms). Numa s\'{e}rie inicial sem fixar o \eng{lease}, a 100~ms o pr\'{o}prio CockroachDB moveu o \eng{leaseholder} para A a meio do teste (na repeti\c{c}\~{a}o~7), mostrando porque \'{e} essencial fixar \code{lease\_preferences}.
+
+\subsection{Experi\^{e}ncia 5.2: Lat\^{e}ncia de Escrita em Fun\c{c}\~{a}o do RTT}
+
+Isol\'{a}mos depois a escrita a partir de cada zona, tanto pela aplica\c{c}\~{a}o (POST) como diretamente na base de dados (Tabelas~\ref{tab:app:exp52} e~\ref{tab:app:rtts}).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Exp.~5.2: lat\^{e}ncia de escrita, aplica\c{c}\~{a}o / BD direta (mediana, ms)}\label{tab:app:exp52}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l r r r r}
+\toprule
+Variante & RTT 0 & RTT 30 & RTT 60 & RTT 100 \\
+\midrule
+Redis, origem A & 2,097 / 0,416 & 2,154 / 0,275 & 2,337 / 0,306 & 2,673 / 0,296 \\
+Redis, origem B & 2,627 / 0,377 & 32,912 / 30,611 & 63,265 / 60,561 & 103,246 / 100,597 \\
+CRDB \eng{lease} B, origem A & 9,938 / 5,635 & 132,924 / 65,839 & 252,736 / 126,188 & 412,208 / 205,377 \\
+CRDB \eng{lease} B, origem B & 9,859 / 4,511 & 8,192 / 4,435 & 9,894 / 3,872 & 7,165 / 3,594 \\
+CRDB \eng{lease} A, origem A & 7,730 / 4,188 & 68,549 / 33,648 & 129,672 / 64,007 & 209,721 / 103,963 \\
+CRDB \eng{lease} A, origem B & 9,283 / 4,590 & 163,257 / 95,979 & 314,445 / 187,045 & 512,891 / 305,746 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Exp.~5.2: n\'{u}mero de idas e voltas (RTTs) pela WAN por escrita (confirmado em \captura{05}{02})}\label{tab:app:rtts}
+\begin{tabular}{l c c}
+\toprule
+Variante & Aplica\c{c}\~{a}o (POST) & BD direta \\
+\midrule
+Redis, origem A & 0 & 0 \\
+Redis, origem B & 1 & 1 \\
+CRDB \eng{lease} B, origem A & 4 & 2 \\
+CRDB \eng{lease} B, origem B & 0 & 0 \\
+CRDB \eng{lease} A, origem A & 2 & 1 \\
+CRDB \eng{lease} A, origem B & 5 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Com o \eng{leaseholder} na Zona~B e escritas feitas na Zona~B, tanto a coordena\c{c}\~{a}o como a maioria ficam locais e a escrita custa menos de 10~ms mesmo com 100~ms de RTT inter-zona (0 RTTs s\'{i}ncronos pela WAN). J\'{a} quando a escrita vem de fora da zona do \eng{leaseholder}, cada passo da transa\c{c}\~{a}o SQL tem de cruzar a WAN, somando at\'{e} 4 ou 5 RTTs --- exatamente o que a captura \captura{05}{02} confirmou nos pacotes da porta~26257 e que a Figura~\ref{fig:app:exp52_chart} ilustra graficamente.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.90\linewidth,
+    height=6.2cm,
+    xlabel={RTT inter-zona emulado com \texttt{tc netem} (ms)},
+    ylabel={Lat\^{e}ncia de escrita na aplica\c{c}\~{a}o (ms)},
+    xtick={0,30,60,100},
+    ymin=0, ymax=550,
+    ymajorgrids=true,
+    grid style={dashed, gray!35},
+    legend pos=north west,
+    legend style={font=\scriptsize, cells={anchor=west}},
+    tick label style={font=\footnotesize},
+    label style={font=\footnotesize}
+]
+\addplot[color=red!75!black, mark=square*, thick] coordinates {
+    (0,9.283) (30,163.257) (60,314.445) (100,512.891)
+};
+\addlegendentry{CRDB \eng{lease} A, origem B (5 RTT)}
+
+\addplot[color=orange!85!black, mark=triangle*, thick] coordinates {
+    (0,9.938) (30,132.924) (60,252.736) (100,412.208)
+};
+\addlegendentry{CRDB \eng{lease} B, origem A (4 RTT)}
+
+\addplot[color=blue!75!black, mark=*, thick] coordinates {
+    (0,7.730) (30,68.549) (60,129.672) (100,209.721)
+};
+\addlegendentry{CRDB \eng{lease} A, origem A (2 RTT)}
+
+\addplot[color=violet!80!black, mark=diamond*, dashed, thick] coordinates {
+    (0,2.627) (30,32.912) (60,63.265) (100,103.246)
+};
+\addlegendentry{Redis, origem B (1 RTT)}
+
+\addplot[color=green!55!black, mark=o, thick] coordinates {
+    (0,9.859) (30,8.192) (60,9.894) (100,7.165)
+};
+\addlegendentry{CRDB \eng{lease} B, origem B (0 RTT)}
+
+\addplot[color=black!70, mark=x, dotted, thick] coordinates {
+    (0,2.097) (30,2.154) (60,2.337) (100,2.673)
+};
+\addlegendentry{Redis, origem A (0 RTT)}
+\end{axis}
+\end{tikzpicture}
+\caption{Lat\^{e}ncia de escrita pela aplica\c{c}\~{a}o (POST) em fun\c{c}\~{a}o do RTT inter-zona na Experi\^{e}ncia~5.2}\label{fig:app:exp52_chart}
+\end{figure}
+
+\subsection{Experi\^{e}ncia 5.3: Queda de Zona e Parti\c{c}\~{a}o de Rede}
+
+Com 60~ms de RTT e dois escritores a fazer um POST a cada 50~ms durante 60~s, injet\'{a}mos aos 10~s (durante cerca de 30~s) tr\^{e}s tipos de falha: queda da Zona~A, queda da Zona~B e parti\c{c}\~{a}o de rede entre zonas (3 corridas v\'{a}lidas por combina\c{c}\~{a}o; Tabela~\ref{tab:app:exp53}).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Exp.~5.3: tempo de indisponibilidade e escritas confirmadas perdidas (3 corridas v\'{a}lidas, RTT 60~ms, captura \captura{05}{03})}\label{tab:app:exp53}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{l l r r r}
+\toprule
+Base de dados & Falha & Escritor A (s) & Escritor B (s) & Perdidas \\
+\midrule
+Redis & Queda da Zona~A & 33,0--33,5 & 6,1--7,3 & 0 \\
+Redis & Queda da Zona~B & 0 & 35,5--36,6 & 0 \\
+Redis & Parti\c{c}\~{a}o & 0 & 7,0--7,1 & 821--829 (escritor A) \\
+CockroachDB, \eng{lease} B & Queda da Zona~A & 38,6--38,8 & 0 & 0 \\
+CockroachDB, \eng{lease} B & Queda da Zona~B & 38,0--40,3 & 36,0--40,0 & 0 \\
+CockroachDB, \eng{lease} B & Parti\c{c}\~{a}o & 32,3--32,5 & 0 & 0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+A parti\c{c}\~{a}o mostrou a diferen\c{c}a real entre CP e AP. No CockroachDB, o lado minorit\'{a}rio (Zona~A) devolveu \code{503} ao fim dos 2~s de \code{statement\_timeout} e ficou 32,3--32,5~s sem escrever, mas o lado B nunca falhou e perderam-se zero escritas. No Redis, o lado A nunca parou de escrever enquanto as sentinelas de B promoveram \code{redis-b1} ao fim de cerca de 7~s, criando um \eng{split-brain} com dois prim\'{a}rios em simult\^{a}neo. Quando a rede regressou, \code{redis-a1} foi despromovido (cerca de 11~s ap\'{o}s a reposi\c{c}\~{a}o, recebendo \code{FULLRESYNC} na captura \captura{05}{03}) e descartou entre 821 e 829 escritas j\'{a} confirmadas ao cliente (97,9\% a 99,0\% do escrito na Zona~A durante a parti\c{c}\~{a}o). Ao contr\'{a}rio do que esper\'{a}vamos em H2, matar o prim\'{a}rio Redis (queda da Zona~A) n\~{a}o perdeu escritas porque o atraso de 30~ms era menor do que o intervalo de 50~ms entre pedidos; a grande perda veio sim do \eng{split-brain} na parti\c{c}\~{a}o.
+
+Para um carrinho de compras, perder centenas de artigos j\'{a} confirmados \'{e} inaceit\'{a}vel. Por isso escolhemos o CockroachDB com maioria e \eng{leaseholder} na Zona~B para a integra\c{c}\~{a}o final (sabendo que, com apenas duas zonas, perder a Zona~B bloqueia escritas --- algo que s\'{o} um terceiro local resolveria).

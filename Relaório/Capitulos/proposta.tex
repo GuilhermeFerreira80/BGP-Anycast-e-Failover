@@ -1,0 +1,113 @@
+% =============================================================================
+% CAPITULO 2 - PROPOSTA E ARQUITETURA GLOBAL
+% =============================================================================
+\chapter{Proposta e Arquitetura Global}\label{cap:proposta}
+
+Este cap\'{i}tulo explica o que o Grupo~04 (\code{Grp04}) se prop\^{o}s construir na unidade curricular de Disponibilidade e Desempenho (DD). A proposta inicial focava-se apenas no encaminhamento BGP \eng{Anycast}, mas rapidamente percebemos que, numa \eng{Global CDN} real, o \eng{anycast} por si s\'{o} n\~{a}o resolve nem a velocidade de entrega dos ficheiros nem a continuidade das sess\~{o}es dos utilizadores. Por isso, alarg\'{a}mos o projeto para uma arquitetura completa em tr\^{e}s camadas: rede (BGP+BFD), \eng{edge} (HAProxy com cache e \eng{stickiness}) e aplica\c{c}\~{a}o com estado geodistribu\'{i}do (FastAPI com CockroachDB e Redis).
+
+\section{Motiva\c{c}\~{a}o e Enquadramento}
+
+No modelo IP \eng{anycast}, v\'{a}rios centros de dados anunciam exatamente o mesmo prefixo IP (normalmente um \code{/24} em IPv4) atrav\'{e}s de BGP~\cite{bgp:rfc4786}. Os routers da Internet tratam automaticamente de mandar cada cliente para o centro de dados topologicamente mais perto e, se uma zona deixar de anunciar esse prefixo, o tr\'{a}fego passa para a outra zona sem que o cliente tenha de mudar de endere\c{c}o IP.
+
+Contudo, numa CDN moderna~\cite{edge:nygren2010}, a rede \'{e} apenas a porta de entrada. Para o utilizador sentir mesmo boa velocidade e n\~{a}o perder o que estava a fazer quando algo falha, \'{e} preciso ligar tr\^{e}s pe\c{c}as: (i) encaminhamento inter-dom\'{i}nio que detete falhas depressa e retire rotas de zonas doentes; (ii) uma camada \eng{edge} que responda logo da cache aos ficheiros est\'{a}ticos~\cite{edge:rfc9111} e mantenha afinidade por \eng{cookie}~\cite{edge:rfc6265}; e (iii) uma base de dados distribu\'{i}da que replique o estado entre zonas respeitando os limites dos teoremas CAP e PACELC~\cite{app:brewer2012,app:abadi2012}. Quando estas pe\c{c}as est\~{a}o mal afinadas, acontecem problemas graves, desde quedas globais causadas por fugas BGP~\cite{bgp:cloudflare_incident} at\'{e} cen\'{a}rios de \eng{split-brain} onde se perdem dados j\'{a} confirmados~\cite{app:redissentinel}.
+
+O projeto liga-se diretamente aos dois objetivos da cadeira: medir disponibilidade (tempos de dete\c{c}\~{a}o, tempos de \eng{failover}, pedidos falhados e escritas perdidas) e medir desempenho (lat\^{e}ncia m\'{e}dia e p95, d\'{e}bito, taxa de \eng{cache HIT}, redu\c{c}\~{a}o de carga nos servidores e custo em RTTs entre zonas), usando sempre normas abertas (RFC~4271, 4786, 7094, 5880/5881, 9110/9111 e 6265), refer\^{e}ncias t\'{e}cnicas~\cite{bgp:dutt,bgp:def_guide,app:kleppmann2017} e \eng{software open-source}.
+
+\section{Objetivos e Quest\~{o}es de Investiga\c{c}\~{a}o}
+
+O objetivo principal foi juntar a teoria --- BGP-4 e BFD~\cite{bgp:rfc4271,bgp:rfc5880,bgp:rfc5881}, \eng{caching} e \eng{stickiness}~\cite{edge:rfc9111,edge:rfc6265}, e modelos CAP/PACELC com Raft~\cite{app:gilbert2002,app:abadi2012,app:ongaro2014,app:taft2020} --- a um laborat\'{o}rio reprodut\'{i}vel em Docker que qualquer pessoa do grupo conseguisse arrancar e testar com \eng{scripts}. Como complemento, medimos tamb\'{e}m o RTT real entre duas regi\~{o}es do Microsoft Azure~\cite{azure:students} e corremos um ensaio integrado com tudo ligado. A Tabela~\ref{tab:prop:questoes} organiza as nove quest\~{o}es de investiga\c{c}\~{a}o a que respondemos ao longo do relat\'{o}rio.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Quest\~{o}es de investiga\c{c}\~{a}o e correspond\^{e}ncia com os cap\'{i}tulos experimentais}\label{tab:prop:questoes}
+\begin{tabular}{c p{10.6cm} c}
+\toprule
+\# & Quest\~{a}o de investiga\c{c}\~{a}o & Cap\'{i}tulo \\
+\midrule
+Q1 & Como anuncia e retira o BGP prefixos \eng{anycast} em falhas controladas, paragens de n\'{o} e falhas silenciosas? & Cap.~\ref{cap:rede} \\
+Q2 & Qual \'{e} o impacto do \eng{Hold Timer}, do TCP e do BFD no tempo de converg\^{e}ncia e nos pacotes perdidos? & Cap.~\ref{cap:rede} \\
+Q3 & O BGP escolhe rotas pela lat\^{e}ncia? Como atuam \code{LOCAL\_PREF} e \eng{AS path prepending}? & Cap.~\ref{cap:rede} \\
+Q4 & Como resolve um \eng{health check} a queda da aplica\c{c}\~{a}o quando o router BGP continua ligado? & Caps.~\ref{cap:rede}, \ref{cap:edge}, \ref{cap:integracao} \\
+Q5 & Quanto reduz a cache HTTP a lat\^{e}ncia e a carga nos servidores, e como reage o \code{SERVERID} a falhas? & Cap.~\ref{cap:edge} \\
+Q6 & Que RTT real se mede entre regi\~{o}es no Microsoft Azure face aos perfis \code{tc netem} emulados? & Cap.~\ref{cap:edge} \\
+Q7 & Qual \'{e} o compromisso entre lat\^{e}ncia e perda de dados no Redis (ass\'{i}ncrono) vs CockroachDB (Raft)? & Cap.~\ref{cap:app} \\
+Q8 & O que acontece ao TCP e aos \eng{cookies} \code{SESSIONID}/\code{SERVERID} quando o \eng{anycast} muda de zona~\cite{bgp:rfc7094}? & Cap.~\ref{cap:integracao} \\
+Q9 & Quanto tempo demora o \eng{failover} ponta a ponta (BFD e \eng{health check}) mantendo o carrinho intacto? & Cap.~\ref{cap:integracao} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Tecnologias Escolhidas e Arquitetura Global}
+
+Inicialmente pens\'{a}mos montar a parte de rede no GNS3, mas colocar mais de vinte m\'{a}quinas e routers a correr num port\'{a}til com m\'{a}quinas virtuais tradicionais consumiria demasiada RAM e dificultaria a reprodu\c{c}\~{a}o autom\'{a}tica. Por isso, opt\'{a}mos por Docker Compose com a mesma imagem FRRouting~10.3.1 que usar\'{i}amos no GNS3~\cite{frr:docs}. Esta decis\~{a}o facilitou o controlo de vers\~{o}es em Git, permitiu automatizar capturas \code{tcpdump}/\code{tshark} diretamente nos \eng{namespaces} de rede e tornou a integra\c{c}\~{a}o entre as tr\^{e}s camadas muito mais limpa. Para confirmar a portabilidade, tamb\'{e}m corremos os mesmos 21 contentores sem altera\c{c}\~{o}es numa m\'{a}quina virtual Ubuntu na nuvem privada Proxmox~VE (PVE) do DEIS. A Tabela~\ref{tab:prop:tech} resume as escolhas t\'{e}cnicas por camada.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Tecnologias escolhidas por camada e motivo principal da escolha}\label{tab:prop:tech}
+\begin{tabular}{p{2.3cm} p{2.9cm} p{8.4cm}}
+\toprule
+Camada & Tecnologia & Justifica\c{c}\~{a}o face \`{a}s alternativas \\
+\midrule
+1 --- Rede & FRRouting~10.3.1 + \code{tc netem} & \eng{Suite open-source} completa com BGP-4, BFD e CLI \code{vtysh}~\cite{frr:docs}; n\~{a}o precisa de licen\c{c}as (ao contr\'{a}rio de Cisco IOSv) e facilita injetar falhas por comando (mais direto do que BIRD~\cite{bird:docs}). \\
+2 --- CDN \eng{Edge} & HAProxy~3.0~LTS & \'{U}nica op\c{c}\~{a}o puramente \eng{open-source} com cache HTTP, \eng{sticky cookie} \code{SERVERID} e \code{GET /health} condicional nativos num s\'{o} contentor (no NGINX estes recursos exigem NGINX Plus~\cite{edge:haproxy_docs,edge:nginx_docs}). \\
+3 --- Aplica\c{c}\~{a}o e Estado & FastAPI + CockroachDB~v24.3.5 e Redis~7.4 & FastAPI permite escrever uma API REST simples e clara; CockroachDB (CP/EC com Raft) e Redis Sentinel (AP/EL) permitem comparar diretamente os dois lados do modelo PACELC~\cite{app:taft2020,app:redissentinel}. \\
+Orquestra\c{c}\~{a}o e Testes & Docker Compose, Wireshark, Azure~IaaS & Reprodu\c{c}\~{a}o total por c\'{o}digo, an\'{a}lise de pacotes ao detalhe~\cite{wireshark:bgp} e valida\c{c}\~{a}o de atrasos reais na nuvem~\cite{azure:students}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Antes de come\c{c}ar a programar ou a escrever ficheiros de configura\c{c}\~{a}o, o grupo definiu um contrato de interfaces (\code{docs/CONTRATO\_INTERFACES.md}) com todos os ASNs privados~\cite{bgp:rfc6996}, o prefixo \eng{anycast} \code{192.168.100.0/24} (com o endere\c{c}o VIP \code{192.168.100.1/32} na interface \code{lo} de \code{edge-a} e \code{edge-b}), as LANs \eng{unicast} (\code{172.16.1.0/24} na Zona~A e \code{172.16.2.0/24} na Zona~B) e os \eng{endpoints} HTTP (\code{/health}, \code{/static/*} e \code{/api/*}). A Figura~\ref{fig:topologia} mostra a arquitetura completa e a Tabela~\ref{tab:prop:divisao} indica a divis\~{a}o de responsabilidades no grupo.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.90\linewidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.65cm and 1.0cm,
+  rtr/.style={draw, rounded corners=3pt, align=center, minimum width=2.45cm, minimum height=0.8cm, font=\scriptsize, fill=red!8},
+  edg/.style={draw, rounded corners=3pt, align=center, minimum width=2.7cm, minimum height=0.8cm, font=\scriptsize, fill=green!10},
+  app/.style={draw, rounded corners=3pt, align=center, minimum width=2.8cm, minimum height=0.85cm, font=\scriptsize, fill=blue!8},
+  cli/.style={draw, rounded corners=3pt, align=center, minimum width=2.15cm, minimum height=0.72cm, font=\scriptsize, fill=black!7},
+  lab/.style={font=\tiny, fill=white, inner sep=1pt}
+]
+  \node[rtr] (t1) {\texttt{frr-tier1} (AS 65000)\\\texttt{tc netem} RTT 60 ms};
+  \node[rtr, below left=0.8cm and 1.0cm of t1] (ispa) {\texttt{frr-isp-a}\\AS 65001};
+  \node[rtr, below right=0.8cm and 1.0cm of t1] (ispb) {\texttt{frr-isp-b}\\AS 65002};
+  \node[cli, left=0.7cm of ispa] (clia) {\texttt{client-a}\\10.10.1.100};
+  \node[cli, right=0.7cm of ispb] (clib) {\texttt{client-b}\\10.10.2.100};
+  \node[rtr, below=0.65cm of ispa] (ea) {\texttt{frr-edge-a} (AS 65101)\\GW 172.16.1.1};
+  \node[rtr, below=0.65cm of ispb] (eb) {\texttt{frr-edge-b} (AS 65102)\\GW 172.16.2.1};
+  \node[edg, below=0.65cm of ea] (pa) {\texttt{edge-a} (HAProxy)\\172.16.1.10 | VIP .100.1};
+  \node[edg, below=0.65cm of eb] (pb) {\texttt{edge-b} (HAProxy)\\172.16.2.10 | VIP .100.1};
+  \node[app, below=0.65cm of pa] (aa) {\texttt{app-a1/a2} (.1.21/.22)\\\texttt{db-a1} (.1.31) | Redis};
+  \node[app, below=0.65cm of pb] (ab) {\texttt{app-b1/b2} (.2.21/.22)\\\texttt{db-b1/b2} (.2.31/.32, maioria)};
+  \draw (t1) -- node[lab]{eBGP 10.0.1.0/29} (ispa);
+  \draw (t1) -- node[lab]{eBGP 10.0.2.0/29} (ispb);
+  \draw (clia) -- (ispa);
+  \draw (clib) -- (ispb);
+  \draw (ispa) -- node[lab]{eBGP+BFD} (ea);
+  \draw (ispb) -- node[lab]{eBGP+BFD} (eb);
+  \draw (ea) -- node[lab]{LAN A 172.16.1.0/24} (pa);
+  \draw (eb) -- node[lab]{LAN B 172.16.2.0/24} (pb);
+  \draw (pa) -- (aa);
+  \draw (pb) -- (ab);
+\end{tikzpicture}%
+}
+\caption{Arquitetura global integrada da \eng{Global CDN} em tr\^{e}s camadas e duas zonas geogr\'{a}ficas}\label{fig:topologia}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Divis\~{a}o de trabalho e revis\~{o}es cruzadas no Grupo~04}\label{tab:prop:divisao}
+\begin{tabular}{p{2.9cm} p{5.0cm} p{3.1cm} p{2.4cm}}
+\toprule
+Elemento & Camada / Responsabilidade t\'{e}cnica & Cap\'{i}tulos & Revis\~{a}o \\
+\midrule
+Guilherme Ferreira & Camada~1 (FRR, BGP \eng{Anycast}, BFD, \code{tc netem}, \eng{health check}), integra\c{c}\~{a}o e Anexo~A & Cap.~\ref{cap:rede}, Cap.~\ref{cap:integracao} (rede), Anexo~A & Cap.~\ref{cap:edge} \\
+Rodrigo Andrade & Camada~2 (HAProxy~3.0, \eng{caching}, \eng{stickiness}, \code{/health}), Azure IaaS e Caps.~1--2 & Caps.~\ref{cap:intro}, \ref{cap:proposta}, \ref{cap:edge}, \ref{cap:integracao} (\eng{edge}) & Cap.~\ref{cap:app} \\
+Gon\c{c}alo Fresco & Camada~3 (FastAPI, Redis Sentinel, CockroachDB/Raft), Fase~0, Resumo e Conclus\~{a}o & Resumo, Cap.~\ref{cap:app}, Cap.~\ref{cap:integracao} (app), Cap.~\ref{cap:conclusao} & Cap.~\ref{cap:rede} \\
+\bottomrule
+\end{tabular}
+\end{table}

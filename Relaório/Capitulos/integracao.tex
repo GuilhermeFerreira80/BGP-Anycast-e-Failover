@@ -1,0 +1,115 @@
+% =============================================================================
+% CAPITULO 6 - INTEGRACAO E FAILOVER PONTA A PONTA
+% =============================================================================
+\chapter{Integra\c{c}\~{a}o e \eng{Failover} Ponta a Ponta}\label{cap:integracao}
+
+Depois de testar cada camada isolada, lig\'{a}mos os tr\^{e}s ficheiros integrados (\code{gns3/\allowbreak docker-compose.\allowbreak integrado.yml}, \code{edge/\allowbreak docker-compose.\allowbreak integrado.yml} e \code{app/\allowbreak docker-compose.\allowbreak integrado.yml}) nas redes partilhadas \code{grp04-zona-a} (\code{172.16.1.0/24}) e \code{grp04-zona-b} (\code{172.16.2.0/24}), retirando todos os \eng{stubs} e o router \code{wan} tempor\'{a}rio. Al\'{e}m de Docker Desktop, corremos estes mesmos 21 contentores sem altera\c{c}\~{o}es na nuvem Proxmox~VE do DEIS (n\'{o} \code{pve-laceds3}, VM~\code{106100} \code{DD-Grp04-GlobalCDN}, 4~vCPU, 6~GiB RAM, IP \code{192.168.61.50/24} na \code{vmbr61}), passando todos os 12 testes autom\'{a}ticos (\code{12 PASS | 0 FAIL}, Figura~\ref{fig:int:pve_validacao}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{Figuras/fig_cap6_pve_validacao.png}
+\caption{Valida\c{c}\~{a}o integrada das 3 camadas na nuvem Proxmox~VE do DEIS (VM~\code{106100}): execu\c{c}\~{a}o de \code{test\_integracao\_edge.sh} com resultado \code{12 PASS | 0 FAIL}}\label{fig:int:pve_validacao}
+\end{figure}
+
+\section{Comportamento da Rede durante o \eng{Failover}}\label{sec:int:rede}
+
+No ambiente integrado, os cinco routers FRRouting~10.3.1 encaminham tanto o tr\'{a}fego \eng{anycast} para \code{192.168.100.1} como o tr\'{a}fego \eng{unicast} de replica\c{c}\~{a}o do CockroachDB entre zonas, passando pelo \code{frr-tier1} calibrado a 60~ms de RTT (30~ms por sentido).
+
+A Experi\^{e}ncia~6.1 (\code{scripts/rede/exp61\_integracao.py}) criou um carrinho com dois artigos a partir de \code{client-a} (\code{10.10.1.100}) na Zona~A (\code{edge-a}/\code{app-a2}) e testou duas falhas: (i) perda silenciosa de 100\% nos dois sentidos do enlace \code{ISP-A <-> Edge-A} com BFD ativo (300~ms $\times$ 3, $N=3$); e (ii) paragem dos dois servidores aplicacionais da Zona~A (\code{docker stop app-a1 app-a2}), disparando em cascata o \code{GET /health} $\rightarrow$ \code{503} do HAProxy e a retirada BGP via \code{healthcheck\_bgp.sh}. A Tabela~\ref{tab:int:exp61} mostra os resultados reais de \code{logs/integracao/MEDICOES.csv}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Resultados reais da Experi\^{e}ncia~6.1: \eng{failover} ponta a ponta com \code{tc netem} a 60~ms e preserva\c{c}\~{a}o do carrinho (\captura{06}{01})}\label{tab:int:exp61}
+\begin{tabular}{p{4.0cm}ccccp{2.2cm}}
+\toprule
+Variante de falha & Rep. & Interrup. (s) & Falhados & Estado & Fluxo final \\
+\midrule
+Enlace silencioso + BFD & 1 & 8,69 & 9 & Preservado & \code{edge-b}/\code{app-b1} \\
+Enlace silencioso + BFD & 2 & 1,64 & 1 & Preservado & \code{edge-b}/\code{app-b2} \\
+Enlace silencioso + BFD & 3 & 1,64 & 1 & Preservado & \code{edge-b}/\code{app-b1} \\
+Paragem \code{app-a1/a2} + HC & 1 & 11,41 & 14 & Preservado & \code{edge-b}/\code{app-b2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Nas repeti\c{c}\~{o}es~2 e~3 da falha de enlace com BFD, o servi\c{c}o recuperou em 1,64~s com apenas 1 pedido HTTP falhado (valor coerente com o BFD de cerca de 0,9~s + RTT de 60~ms + nova liga\c{c}\~{a}o TCP). Na repeti\c{c}\~{a}o~1, a interrup\c{c}\~{a}o maior (8,69~s) n\~{a}o veio da rede --- na captura \captura{06}{01} (3,42~MB, 4438 tramas, 47 pacotes BFD, 13 BGP e 26 HTTP) o BFD caiu e o BGP desviou em menos de 1~s --- mas sim da transfer\^{e}ncia do \eng{leaseholder} na base de dados. J\'{a} na paragem de \code{app-a1} e \code{app-a2}, os 11,41~s confirmam a soma em cascata prevista nas camadas isoladas (cerca de 4,6~s de dete\c{c}\~{a}o no HAProxy + 4,7~s no \code{healthcheck\_bgp.sh} + margem do ciclo). Para demonstra\c{c}\~{a}o ao vivo num navegador \eng{web}, inclu\'{i}mos ainda uma p\'{a}gina est\'{a}tica em \code{/static/index.html} (em cache no HAProxy) e t\'{u}neis \code{socat} em \code{client-a} (\code{127.0.0.1:18081}) e \code{client-b} (\code{127.0.0.1:18082}) para visualizar a mudan\c{c}a de zona em tempo real (Figura~\ref{fig:int:painel_anycast}).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{Figuras/fig_cap6_painel_anycast.png}
+\caption{Painel \eng{web} do cliente \eng{anycast} (\code{/static/index.html}) em funcionamento normal na Zona~A, exibindo \code{VIP 192.168.100.1}, \code{edge-a} (\code{HIT}), \code{app-a1}, carrinho e monitoriza\c{c}\~{a}o de 1~s}\label{fig:int:painel_anycast}
+\end{figure}
+
+\section{Comportamento da CDN \eng{Edge} durante o \eng{Failover}}\label{sec:int:edge}
+
+Na integra\c{c}\~{a}o, \code{edge-a} (\code{172.16.1.10}) e \code{edge-b} (\code{172.16.2.10}) usam a imagem \code{grp04-edge:latest} (\code{haproxy:3.0-alpine}), configurando no arranque o VIP \code{192.168.100.1/32} na interface \code{lo} e a rota por omiss\~{a}o via \code{frr-edge-a}/\code{frr-edge-b} (\code{172.16.1.1} / \code{172.16.2.1}), mantendo o mesmo \code{haproxy.cfg} com \code{timeout check 3s} (acima do \code{statement\_timeout} de 2~s do CockroachDB).
+
+A captura \captura{06}{02} (51,9~KB, 348 tramas TCP com 70 mensagens HTTP, recolhida em \code{edge-b} na repeti\c{c}\~{a}o~1 da falha com BFD; filtro: \code{http.request.uri contains "/api/" or http.set\_cookie}) mostra passo a passo o trabalho do HAProxy:
+
+\begin{enumerate}
+    \item Antes do desvio ($t = 0{,}00$--$3{,}06$~s, tramas 3--29): \code{edge-b} sonda \code{GET /health} em \code{app-b1} e \code{app-b2}, recebendo \code{200 OK} em 3,66--6,58~ms.
+    \item Chegada do cliente com \eng{cookie} da Zona~A ($t = 3{,}36$~s, tramas 34--38): quando o BGP redireciona \code{client-a} para a Zona~B, chega ao VIP no \code{edge-b} um \code{GET /api/cart} com \code{Cookie: SESSIONID=47c88f67...; SERVERID=app-a2}. Como \code{app-a2} n\~{a}o existe na Zona~B, o HAProxy ignora o \code{SERVERID} antigo, remove-o em modo \code{indirect} (na trama~38 s\'{o} o \code{SESSIONID} chega a \code{app-b1}) e reparte os pedidos por \eng{round-robin} entre \code{app-b1} e \code{app-b2}.
+    \item Estabiliza\c{c}\~{a}o e novo \code{SERVERID} ($t = 10{,}58$--$11{,}43$~s, tramas 240--292): enquanto a base de dados estabilizava a perda de \code{db-a1}, os pedidos devolveram \code{503} (\code{Server-Timing} entre 2,27 e 6,58~s nas tramas 165--197). Assim que a BD respondeu ($t = 10{,}59$~s, trama~250, \code{app;dur=9,10~ms}), \code{edge-b} devolveu \code{200 OK} com \code{X-Edge-Node: edge-b}, \code{X-App-Node: app-b1}, \code{X-Zone: B}, \code{X-Cache-Status: BYPASS} e o novo \code{Set-Cookie: SERVERID=app-b1; path=/; HttpOnly}. Nos dois pedidos seguintes (tramas~258 e~282), o cliente j\'{a} enviou \code{SERVERID=app-b1} e manteve-se fixo em \code{app-b1} com o carrinho intacto.
+\end{enumerate}
+
+Na paragem total de \code{app-a1} e \code{app-a2}, \code{edge-a} funcionou como ponte de sinaliza\c{c}\~{a}o: ao fim de duas sondas falhadas (\code{inter 2s fall 2}, $\approx 4{,}6$~s), passou o seu \code{GET /health} para \code{503}, disparando o \code{healthcheck\_bgp.sh} e desviando \code{client-a} para \code{edge-b}/\code{app-b2} em 11,41~s (14 pedidos falhados) com a sess\~{a}o \code{1b69bef5} preservada. A Figura~\ref{fig:int:demo_503} ilustra esta janela de erros \code{HTTP 503} no painel do cliente antes de o BGP concluir a retirada da rota.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.90\linewidth]{Figuras/fig_cap6_demo_503.png}
+\caption{Demonstra\c{c}\~{a}o da paragem de \code{app-a1} e \code{app-a2}: transi\c{c}\~{a}o de respostas \code{200 OK} para erros \code{HTTP 503} em \code{edge-a} que acionam o \eng{health check} BGP}\label{fig:int:demo_503}
+\end{figure}
+
+\section{Preserva\c{c}\~{a}o do Estado da Aplica\c{c}\~{a}o}\label{sec:int:app}
+
+Na Camada~3 integrada, cada contentor encaminha o tr\'{a}fego inter-zona atrav\'{e}s do router FRR local (\code{172.16.<z>.1}), fazendo a replica\c{c}\~{a}o Raft atravessar os cinco routers (6 saltos de \code{app-a1} a \code{db-b1}, RTT confirmado de 60,366~ms com \code{netem} a 60~ms).
+
+Nos quatro ensaios da Experi\^{e}ncia~6.1, a primeira resposta \code{200 OK} vinda da Zona~B devolveu exatamente o mesmo \code{session\_id} e os dois artigos criados antes na Zona~A (\code{router-frr} e \code{switch-l3}), comportamento tamb\'{e}m comprovado na demonstra\c{c}\~{a}o ao vivo da Figura~\ref{fig:int:demo_carrinho}. Na captura \captura{06}{03} (430 tramas em \code{app-b1}), v\^{e}-se que \code{app-b1} comunicou apenas com o n\'{o} local \code{db-b1} (238 tramas na porta~26257): como a aplica\c{c}\~{a}o n\~{a}o guarda estado local, foi o consenso Raft que garantiu a leitura atualizada.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{Figuras/fig_cap6_demo_carrinho.png}
+\caption{Demonstra\c{c}\~{a}o ao vivo em Proxmox~VE (Exp.~6.1): cria\c{c}\~{a}o do carrinho na Zona~A (\code{201 Created}) e leitura intacta na Zona~B (\code{200 OK}, \code{edge-b}/\code{app-b2}) com o mesmo \code{SESSIONID}}\label{fig:int:demo_carrinho}
+\end{figure}
+
+A mesma captura \captura{06}{03} explicou porque \'{e} que a repeti\c{c}\~{a}o~1 demorou 8,69~s em vez de 1,64~s (Tabela~\ref{tab:int:cap0603}): a rede desviou \code{client-a} em cerca de 1,9~s, mas durante cerca de 6,5~s os \code{SELECT} na tabela \code{cart\_items} ficaram bloqueados em \code{db-b1} (enquanto \code{SELECT 1} respondia em 1~ms). Isto acontece quando o \eng{leaseholder} desse intervalo estava no n\'{o} isolado \code{db-a1} e os restantes n\'{o}s t\^{e}m de esperar que a concess\~{a}o expire~\cite{app:taft2020,app:crdbrepl}.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Sequ\^{e}ncia observada em \code{app-b1} na repeti\c{c}\~{a}o~1 da Exp.~6.1 (captura \captura{06}{03})}\label{tab:int:cap0603}
+\begin{tabular}{p{1.6cm} p{11.2cm}}
+\toprule
+Instante (s) & Evento \\
+\midrule
+2,318 & Chega a \code{app-b1} o primeiro \code{GET /api/cart} desviado pela rede com o \code{SESSIONID} original. \\
+2,322 & \code{app-b1} envia o \code{SELECT} a \code{db-b1}, que fica bloqueado \`{a} espera da concess\~{a}o. \\
+3,968 e 5,750 & Mais dois \code{GET /api/cart} bloqueados (\code{SELECT 1} responde em 1~ms: o n\'{o} est\'{a} vivo, mas o intervalo est\'{a} bloqueado). \\
+7,541 & Quarto \code{GET /api/cart} enviado a \code{db-b1}. \\
+8,872--8,908 & \code{db-b1} cancela por \eng{timeout} as tr\^{e}s primeiras consultas; \code{app-b1} devolve tr\^{e}s \code{503} (\code{Server-Timing}: 6583, 4944 e 3151~ms). \\
+9,042--9,047 & O quarto \code{SELECT} devolve os dois artigos e \code{app-b1} responde \code{200 OK} (\code{Server-Timing}: 1508~ms). \\
+9,544--9,548 & O pedido seguinte j\'{a} responde em cerca de 4~ms (SQL em 2,8~ms). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Para confirmar esta explica\c{c}\~{a}o, repetimos o teste alternando apenas a posi\c{c}\~{a}o do \eng{leaseholder} (Tabela~\ref{tab:int:diag}, \code{exp=6.1-diag} em \code{logs/goncalo/MEDICOES.csv}). Com o \eng{leaseholder} na Zona~B, a interrup\c{c}\~{a}o ficou em cerca de 2,1~s (1 pedido falhado) e a leitura demorou cerca de 8~ms; com o \eng{leaseholder} na Zona~A, subiu para 6,83--7,08~s (6 falhados), reproduzindo o comportamento da repeti\c{c}\~{a}o~1. Observ\'{a}mos ainda que, durante a espera pela expira\c{c}\~{a}o do \eng{lease}, o \code{statement\_timeout} de 2~s n\~{a}o cancelou de imediato as consultas, mostrando que conv\'{e}m ter tamb\'{e}m um \eng{timeout} ao n\'{i}vel do pedido HTTP na aplica\c{c}\~{a}o.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Diagn\'{o}stico da interrup\c{c}\~{a}o consoante a localiza\c{c}\~{a}o do \eng{leaseholder} (falha de enlace + BFD, RTT 60~ms)}\label{tab:int:diag}
+\begin{tabular}{p{4.2cm} c c c p{3.4cm}}
+\toprule
+\eng{Leaseholder} do carrinho & Rep. & Interrup. (s) & Falhados & \code{Server-Timing} 1.\textsuperscript{a} resp. 200 (ms) \\
+\midrule
+Zona~B (\code{db-b1} / \code{db-b2}) & 1 & 2,16 & 1 & 8,02 \\
+Zona~B (\code{db-b1} / \code{db-b2}) & 2 & 2,12 & 1 & 7,95 \\
+Zona~A (\code{db-a1}) & 1 & 7,08 & 6 & 247,37 \\
+Zona~A (\code{db-a1}) & 2 & 6,83 & 6 & 98,35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Na variante de paragem de \code{app-a1} e \code{app-a2}, os tr\^{e}s n\'{o}s CockroachDB continuaram ligados, pelo que a base de dados n\~{a}o acrescentou nenhum atraso aos 11,41~s de dete\c{c}\~{a}o em cascata do HAProxy e do \eng{health check} BGP.

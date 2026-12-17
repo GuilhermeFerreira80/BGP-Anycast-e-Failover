@@ -1,0 +1,16 @@
+% Abstract (EN — faithful translation of Resumo, 0 \textbf in body)
+\vspace*{35pt}
+\begin{flushleft}
+	{\Large \textbf{\scshape{Abstract}}}
+\end{flushleft}
+\vspace*{10pt}
+
+Keeping a web application fast and continuously available across multiple regions never relies on a single protocol or server. In this project, developed by Group~04 for the Availability and Performance course at the Department of Informatics Engineering and Systems (DEIS) of ISEC, we built and tested a three-layer Global CDN proof of concept inside a reproducible Docker container laboratory with two emulated geographic zones (Zone~A and Zone~B).
+
+At the network layer, five FRRouting~10.3.1 routers announce the same IP anycast prefix (\code{192.168.100.0/24}) from both zones over BGP-4, using BFD for fast failure detection and \code{tc netem} to emulate inter-zone delays (0 to 100~ms RTT). At the edge layer, one HAProxy~3.0~LTS reverse proxy per zone caches static assets, enforces session stickiness via the \code{SERVERID} cookie, and exposes a local \code{GET /health} endpoint to signal BGP whenever the local application goes down. This layer was also calibrated against real public-cloud measurements in Microsoft Azure between Madrid and Warsaw (42.39~ms average RTT). At the application layer, a stateless FastAPI service stores shopping carts in a distributed database spanning both zones, comparing Redis with Sentinel (asynchronous replication) against CockroachDB (Raft consensus).
+
+Experimental tests produced clear findings at every layer. Under a silent link failure, BFD reduced BGP convergence time from roughly 193~s (default timers) to 0.99~s, and tests confirmed that BGP never selects lower-latency paths without an explicit routing policy. In HAProxy, caching lowered mean response time from 7.06~ms to 5.11~ms, eliminated origin server load completely, and handled single-node failures with zero HTTP errors. At the data layer, Redis responded in about 2~ms but lost between 821 and 829 already-acknowledged writes during a network partition, whereas CockroachDB lost zero writes at the cost of 0 to 5 RTTs per write and unavailability of the minority zone. Finally, in the integrated three-layer test at 60~ms RTT (also validated on the DEIS Proxmox~VE cloud), the user's shopping cart was preserved across all four induced failures, with service interruptions ranging from 1.64~s to 11.41~s.
+
+\vspace*{18pt}
+
+\noindent Keywords: CDN, BGP Anycast, BFD, HTTP Caching, Session Stickiness, Distributed Database, CAP Theorem, Failover, High Availability.

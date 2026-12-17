@@ -1,0 +1,54 @@
+% =============================================================================
+% CAPITULO 1 - INTRODUCAO
+% =============================================================================
+\chapter{Introdu\c{c}\~{a}o}\label{cap:intro}
+
+\section{Enquadramento}
+
+Quando abrimos um \eng{site} de com\'{e}rcio eletr\'{o}nico, fazemos uma pesquisa de DNS ou vemos conte\'{u}do numa plataforma \eng{web}, esperamos duas coisas simples: que a p\'{a}gina responda depressa e que n\~{a}o v\'{a} abaixo se um servidor ou uma liga\c{c}\~{a}o de rede falhar. Na pr\'{a}tica, conseguir estas duas propriedades ao mesmo tempo --- desempenho e disponibilidade --- exige coordenar v\'{a}rias camadas da infraestrutura. \'{E} precisamente este problema que est\'{a} no centro da unidade curricular de Disponibilidade e Desempenho (DD), do Departamento de Engenharia Inform\'{a}tica e de Sistemas (DEIS) do ISEC.
+
+Neste projeto, desenvolvido pelo Grupo~04 (\code{Grp04}), mont\'{a}mos e test\'{a}mos uma prova de conceito de uma \eng{Global CDN} (\eng{Content Delivery Network}) distribu\'{i}da por duas zonas geogr\'{a}ficas emuladas (Zona~A e Zona~B). Para que cada elemento do grupo pudesse desenvolver e testar a sua parte em paralelo sem bloquear os colegas, dividimos o sistema em tr\^{e}s camadas ligadas por um contrato de interfaces fixo:
+
+\begin{enumerate}
+    \item Camada~1 --- Rede e Encaminhamento: cinco routers em FRRouting~10.3.1 (um \eng{Tier-1}, dois ISP regionais e dois routers de fronteira) que anunciam o mesmo prefixo IP \eng{anycast} (\code{192.168.100.0/24}) a partir das duas zonas atrav\'{e}s de BGP-4~\cite{bgp:rfc4786}. Para melhorar a dete\c{c}\~{a}o de falhas, junt\'{a}mos BFD~\cite{bgp:rfc5880}, emula\c{c}\~{a}o de atraso entre zonas com \code{tc netem}~\cite{tc:netem} e um \eng{script} de \eng{health check} que retira a rota se a aplica\c{c}\~{a}o deixar de responder.
+    \item Camada~2 --- CDN \eng{Edge}: um \eng{reverse proxy} HAProxy~3.0~LTS em cada zona (\code{edge-a} e \code{edge-b}), encarregue de guardar ficheiros est\'{a}ticos em cache HTTP~\cite{edge:rfc9111}, manter cada utilizador ligado ao mesmo servidor aplicacional atrav\'{e}s do \eng{cookie} \code{SERVERID}~\cite{edge:rfc6265}, encaminhar os pedidos din\^{a}micos sem cache e expor o ponto \code{GET /health} para sinalizar o router BGP. Nesta camada realiz\'{a}mos tamb\'{e}m medi\c{c}\~{o}es reais em nuvem p\'{u}blica (\eng{Azure for Students}) para confirmar se os atrasos emulados no laborat\'{o}rio faziam sentido.
+    \item Camada~3 --- Aplica\c{c}\~{a}o com Estado e Base de Dados Distribu\'{i}da: uma aplica\c{c}\~{a}o \eng{web} de carrinho de compras em FastAPI, sem guardar sess\~{o}es na mem\'{o}ria local, apoiada em duas bases de dados com filosofias opostas --- Redis com Sentinel (replica\c{c}\~{a}o ass\'{i}ncrona, perfil AP/EL) e CockroachDB com consenso Raft (replica\c{c}\~{a}o s\'{i}ncrona por maioria, perfil CP/EC)~\cite{app:abadi2012,app:taft2020}. Isto permitiu medir na pr\'{a}tica os compromissos dos teoremas CAP e PACELC.
+\end{enumerate}
+
+Na fase final, junt\'{a}mos as tr\^{e}s camadas no mesmo laborat\'{o}rio para testar um \eng{failover} completo de ponta a ponta: um cliente cria um carrinho na Zona~A, provocamos uma falha na liga\c{c}\~{a}o de rede ou nos servidores da aplica\c{c}\~{a}o, o BGP desvia o tr\'{a}fego para a Zona~B, o proxy \code{edge-b} passa a atender o cliente e o carrinho continua intacto sem perder nenhum artigo.
+
+\section{Utiliza\c{c}\~{a}o de Intelig\^{e}ncia Artificial}
+
+De acordo com as regras definidas no enunciado da unidade curricular (al\'{i}nea~3g), declaramos de forma transparente que o grupo utilizou assistentes de Intelig\^{e}ncia Artificial (IA) durante o projeto como apoio t\'{e}cnico, ajuda na escrita de \eng{scripts}, revis\~{a}o de configura\c{c}\~{o}es e organiza\c{c}\~{a}o do texto em \LaTeX{}. Todas as intera\c{c}\~{o}es foram registadas de forma audit\'{a}vel no reposit\'{o}rio do grupo (\code{logs/REGISTO\_IA.md} na Fase~0 e \code{logs/<elemento>/REGISTO\_IA.md} nas Fases~1 a~4). A Tabela~\ref{tab:intro:ia} resume as ferramentas usadas e a valida\c{c}\~{a}o feita por cada aluno.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Resumo da utiliza\c{c}\~{a}o de ferramentas de Intelig\^{e}ncia Artificial pelo Grupo~04 (al\'{i}nea~3g do enunciado)}\label{tab:intro:ia}
+\begin{tabular}{p{2.4cm} p{2.3cm} p{4.6cm} p{4.4cm}}
+\toprule
+Elemento / Fase & Ferramenta IA & Tarefas apoiadas & Valida\c{c}\~{a}o humana e autoria \\
+\midrule
+Fase~0 (Proposta e planeamento) & Claude (Anthropic) e Antigravity & Organiza\c{c}\~{a}o da proposta inicial, divis\~{a}o em 3 camadas, defini\c{c}\~{a}o de \code{CONTRATO\_INTERFACES.md} e estrutura Git. & Plano, contrato e decis\~{o}es t\'{e}cnicas revistos e aprovados pelos tr\^{e}s colegas por \eng{Pull Request}. \\
+Guilherme Ferreira (Camada~1 e Exp.~6.1) & Antigravity & Configura\c{c}\~{o}es FRR (BGP/BFD), ficheiros \code{docker-compose}, \eng{scripts} \code{healthcheck\_bgp.sh}, \code{netem.sh} e Exp.~3.1--3.4/6.1, reda\c{c}\~{a}o do Cap.~3 e revis\~{a}o do Cap.~4. & Execu\c{c}\~{a}o real em Docker Desktop e Proxmox~VE, corre\c{c}\~{a}o da AD do \eng{blackhole}, inspe\c{c}\~{a}o de todas as capturas \code{Cap03}/\code{Cap06} com \code{tshark} e revis\~{a}o do texto. \\
+Rodrigo Andrade (Camada~2, IaaS, Caps.~1, 2 e~4) & Antigravity & Compara\c{c}\~{a}o de proxies, \code{haproxy.cfg}, \eng{stubs}, \eng{scripts} Exp.~4.1--4.2 e \code{tshark}, comandos Azure CLI (Exp.~4.3), integra\c{c}\~{a}o \code{I3-2}, reda\c{c}\~{a}o dos Caps.~1, 2, 4 e~6 (\eng{edge}) e revis\~{a}o do Cap.~5. & Escolha do HAProxy~3.0, execu\c{c}\~{a}o real das Exp.~4.1--4.2, gest\~{a}o e elimina\c{c}\~{a}o das VMs no Azure, confer\^{e}ncia de \code{MEDICOES.csv} e revis\~{a}o final do texto. \\
+Gon\c{c}alo Fresco (Camada~3 e Cap.~5) & Claude Code (Claude Opus~5.5) & Estudo CAP/PACELC, aplica\c{c}\~{a}o FastAPI (\code{main.py}, \code{stores.py}), \code{docker-compose}, \eng{scripts} Exp.~5.1--5.3 e \code{I3-3}, reda\c{c}\~{a}o do Cap.~5, compila\c{c}\~{a}o TeX~Live e revis\~{a}o do Cap.~3. & Decis\~{o}es de arquitetura (conven\c{c}\~{a}o RTT, \eng{leaseholder} na Zona~B), execu\c{c}\~{a}o e repeti\c{c}\~{a}o dos testes, valida\c{c}\~{a}o de \code{Cap05-01..03} e revis\~{a}o t\'{e}cnica. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Importa deixar bem claro um ponto metodol\'{o}gico: nenhuma medi\c{c}\~{a}o num\'{e}rica, sa\'{i}da de comando ou captura Wireshark foi inventada ou estimada por IA. Todos os n\'{u}meros das tabelas e an\'{a}lises dos Cap\'{i}tulos~\ref{cap:rede} a~\ref{cap:integracao} vieram diretamente de testes reais em Docker Desktop, Proxmox~VE e Microsoft Azure, guardados nos ficheiros \code{MEDICOES.csv} e comprovados nas capturas \code{.pcapng} entregues com o projeto. A interpreta\c{c}\~{a}o dos resultados e a defesa individual de cada camada s\~{a}o da inteira responsabilidade dos autores.
+
+\section{Estrutura do Documento}
+
+Para al\'{e}m desta introdu\c{c}\~{a}o, o relat\'{o}rio est\'{a} organizado em seis cap\'{i}tulos e um anexo:
+
+\begin{itemize}
+    \item Cap\'{i}tulo~\ref{cap:proposta} --- Proposta e Arquitetura Global: apresenta o tema, as nove quest\~{o}es de investiga\c{c}\~{a}o, as tecnologias escolhidas, a topologia global das tr\^{e}s camadas, o contrato de interfaces e a divis\~{a}o de trabalho.
+    \item Cap\'{i}tulo~\ref{cap:rede} --- Camada de Rede: explica BGP-4, IP \eng{anycast}, BFD e \code{tc netem}, o gui\~{a}o do laborat\'{o}rio e os resultados das Experi\^{e}ncias~3.1 a~3.4 (\captura{03}{01} a \captura{03}{04}).
+    \item Cap\'{i}tulo~\ref{cap:edge} --- Camada CDN \eng{Edge}: descreve \eng{reverse proxies}, \eng{caching} HTTP (RFC~9111), \eng{session stickiness} (RFC~6265), a escolha do HAProxy~3.0~LTS, os resultados das Experi\^{e}ncias~4.1 e~4.2 e a experi\^{e}ncia real em Microsoft Azure (Experi\^{e}ncia~4.3; \captura{04}{01} a \captura{04}{03}).
+    \item Cap\'{i}tulo~\ref{cap:app} --- Camada de Aplica\c{c}\~{a}o e Estado Distribu\'{i}do: aborda CAP e PACELC, compara Redis Sentinel com CockroachDB (Raft) e analisa os resultados das Experi\^{e}ncias~5.1 a~5.3 (\captura{05}{01} a \captura{05}{03}).
+    \item Cap\'{i}tulo~\ref{cap:integracao} --- Integra\c{c}\~{a}o e \eng{Failover} Ponta a Ponta: mostra o ensaio integrado das tr\^{e}s camadas sem \eng{stubs} (Experi\^{e}ncia~6.1; \captura{06}{01} a \captura{06}{03}), analisando o comportamento da rede, do \eng{edge} e da base de dados em conjunto.
+    \item Cap\'{i}tulo~\ref{cap:conclusao} --- Conclus\~{a}o: resume os principais resultados, aponta as limita\c{c}\~{o}es reais encontradas durante os testes e sugere trabalho futuro.
+    \item Anexo~A --- Estrutura do Reposit\'{o}rio, Capturas e Reprodu\c{c}\~{a}o: re\'{u}ne a organiza\c{c}\~{a}o de pastas, a lista das treze capturas Wireshark, excertos de configura\c{c}\~{a}o FRR e os comandos para arrancar o ambiente completo.
+\end{itemize}
