@@ -5,6 +5,17 @@
 
 ---
 
+### 2026-12-20 — [goncalo] — Gonçalo Fresco (com Claude Code)
+- **Tarefa:** revisão do relatório final, por partes (Resumo, Abstract, Introdução e Proposta), a pedido do grupo.
+- **Ficheiros alterados em `Relaório/`:** `Inicio/capa.tex`, `main.tex`, `extras.sty`, `Inicio/resumo.tex`, `Inicio/abstract.tex`, `Capitulos/introducao.tex`, `Capitulos/proposta.tex` e o PDF recompilado (54 páginas, sem erros).
+- **Alterações:**
+  - nomes dos autores por ordem alfabética (capa, cabeçalho e metadados do PDF);
+  - Resumo e Abstract: registo formal e correções de rigor (só os routers de fronteira anunciam o prefixo; `/health` consultado pelo script de health check; Azure valida os atrasos emulados; 2 ms do Redis só na zona do primário; Proxmox só como validação funcional);
+  - Introdução: mesmas correções, Tabela 1.1 corrigida (Fase 0, siglas AD e I3-x, a minha linha com Resumo/Abstract, Cap. 6 e Conclusão) e removida a frase sobre a responsabilidade dos autores;
+  - Proposta: título passa a «Proposta» (enunciado), BGP não escolhe o mais próximo, linha do NGINX coerente com o Cap. 4, nova secção 2.3 «Recursos e Validação de Viabilidade» (baseada na proposta M01).
+- **Ainda por rever:** Caps. 3 a 7, anexo, Conteúdo, Lista de tabelas, Lista de figuras e Lista de abreviaturas (ficam para o fim, quando o texto estiver alinhado).
+- **Atenção:** a pasta `Relaório/` é do Rodrigo e as linhas da Tabela 1.1 sobre o Guilherme e o Rodrigo devem ser confirmadas por eles.
+
 ### 2026-12-16 — [goncalo] — Gonçalo Fresco (com Claude Code)
 - **Tarefa:** guião da apresentação v5, diapositivo a diapositivo.
 - **Ficheiros adicionados:** `apresentacao/DD-2627-Grp04-Guiao-Apresentacao-v5.md` e `.pdf` (30 páginas).
